@@ -10,7 +10,7 @@
 
 ## 设计原则
 
-1. `AGENTS.md` 是跨 Agent 的项目工作协议；Cursor 使用 `.cursor/rules/` 适配，Claude Code 可读取仓库中的 `AGENTS.md`，Codex 也识别 `AGENTS.md`。
+1. `.agent/PROTOCOL.md` 是跨 Agent 的治理协议正文；仓库根 `AGENTS.md` 只是入口与摘要（各 Agent 会自动读取它），两者不一致时以正文为准。Cursor 用 `.cursor/rules/`、Claude Code 用 `.claude/settings.json` 适配。
 2. `architecture/modules.yml` 是模块层级、职责和允许依赖的正式台账。
 3. 代码扫描器尝试从实际源代码中提取静态依赖；它不会把无法证明的动态调用关系猜出来。
 4. Mermaid 图和 JSON 依赖报告由脚本生成，不应由 Agent 手工随意维护。
@@ -20,7 +20,8 @@
 ## 目录结构
 
 ```text
-AGENTS.md                         # 所有 Agent 的统一工作协议（唯一事实源）
+AGENTS.md                         # 入口与摘要（各 Agent 自动读取）
+.agent/PROTOCOL.md                # 治理协议正文（唯一权威来源，不与根目录文件重名）
 pyproject.toml                    # 让 src 下的模块可被导入（pip install -e .）
 .cursor/rules/                    # Cursor 项目规则适配
 .claude/settings.json             # Claude Code 可选 Hooks（编辑期门禁）
@@ -226,25 +227,39 @@ python -m tools.dev.archive_plan
 
 ### 从 GitHub 拉取后引入（adopt.sh）
 
-模板仓库：`git@github.com:liuliubiu/ai-dev-governance-template.git`，版本用 tag 固定（如 `v1.0.0`）。在模板仓库里运行：
+模板仓库：`git@github.com:liuliubiu/ai-dev-governance-template.git`，版本用 tag 固定（当前 `v1.1.0`）。在模板仓库里运行：
 
 ```sh
 # 治理文件进入目标仓库，团队共享（默认）
 sh scripts/adopt.sh --target ../your-project --mode shared
 
-# 仅本机使用：写入目标仓库 .git/info/exclude，不提交、不影响同事
+# 仅本机使用：写入目标仓库 .git/info/exclude，不改仓库既有文件
 sh scripts/adopt.sh --target ../your-project --mode local
 
-# 其他参数：--ref v1.0.0  --repo <SSH/私有地址>  --force 覆盖不同内容  --dry-run 预演
+# 先预演（只读，不写文件）
+sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
+
+# 其他参数：--ref v1.1.0  --repo <SSH/私有地址>  --force 覆盖不同内容
+#           --no-merge-agents  --no-hook-chain  --no-hooks
 ```
 
-行为：按白名单新增文件，**已存在且内容不同的一律跳过并列为“冲突”**；不复制 `README.md`；目标没有 `src/` 时才复制示例模块。`--mode local` 还会把引入路径写进目标仓库的 `.git/info/exclude`（要求目标已是 git 仓库）。
+行为（**事务式**：预检失败不写任何文件；执行中途失败或被打断，按清单删除本次新增、还原被备份的文件、恢复 exclude 与 `core.hooksPath`）：
+
+- **不覆盖**已存在且内容不同的文件，列为“冲突”；`--force` 才覆盖（覆盖前备份，随事务回滚）。
+- **已有 `AGENTS.md`**（shared 模式）：在末尾追加带 `<!-- ai-dev-governance:begin/end -->` 标记的入口块，指向 `.agent/PROTOCOL.md`，原内容一字不动；重复执行不重复追加。`--no-merge-agents` 可关；local 模式不碰已跟踪文件。
+- **已有 `.githooks/pre-commit`**（shared 模式）：**链式**保留——原钩子改名为 `pre-commit.repo`，治理钩子会先执行它，再跑治理检查。`--no-hook-chain` 可关；local 模式遇到它会预检失败（不改仓库文件）。
+- **自动接线**：结尾执行并回读验证 `git config core.hooksPath .githooks`（`--no-hooks` 可关）；目标不是 git 仓库时跳过并提示。
+- **不复制** `README.md`；目标没有 `src/` 时才复制示例模块。
+- `--mode local` 把本次**实际新增**的路径写进目标 `.git/info/exclude`。
+
+引入后体检（5 项：hooksPath、钩子版本、PyYAML、validate、生成物一致性）：`python -m tools.dev.doctor`。
 
 | | `--mode shared` | `--mode local` |
 |---|---|---|
 | 文件是否进目标仓库 | 是，正常提交 | 否，写 `.git/info/exclude` 屏蔽 |
 | 团队是否看到 | 看到 | 看不到 |
-| `core.hooksPath` | 提交基线后配置，本机生效 | 同样仅本机生效 |
+| 已有 `AGENTS.md` | 追加标记入口块（可关闭） | 不碰，会话开头让 Agent 读 `.agent/PROTOCOL.md` |
+| `core.hooksPath` | 自动设置并回读验证（本机生效） | 同样仅本机生效 |
 | CI 能否检查 | 能（需另加 workflow） | 不能 |
 
 ### 手动方式
@@ -253,7 +268,7 @@ sh scripts/adopt.sh --target ../your-project --mode local
 
 已有仓库不要整目录覆盖，按下面顺序做，每一步都能停下来验证。
 
-1. **只复制治理资产**：`tools/`、`scripts/`、`architecture/`、`.agent/`、`.githooks/`、`AGENTS.md`、`pyproject.toml`。已有 `AGENTS.md` 时不要直接覆盖，把模板的「任务分级 / 范围控制 / 完成要求」三节并入你原有的规则；`.gitignore` 用追加方式合并（至少补 `.venv/`、`*.egg-info/`）。`README.md` 保留你自己的。
+1. **只复制治理资产**：`tools/`、`scripts/`、`architecture/`、`.agent/`（含 `PROTOCOL.md` 正文）、`.githooks/`、`AGENTS.md`（作为入口）、`pyproject.toml`。已有 `AGENTS.md` 时不要覆盖，只在末尾追加一段指向 `.agent/PROTOCOL.md` 的说明（`adopt.sh` 会自动追加带标记的块，不用把协议正文塞进 `AGENTS.md`）；`.gitignore` 用追加方式合并（至少补 `.venv/`、`*.egg-info/`）。`README.md` 保留你自己的。
 2. **装依赖**：`pip install -r requirements.txt` 和 `pip install -e .`。后一条让 `src` 下的模块可被 `import`，同时把 `pyproject.toml` 的 `name` 改成项目名。非 Python 项目可跳过并删掉 `pyproject.toml`。
 3. **改 `architecture/project.yml`**：`source_roots` 填真实源码根目录，`code_extensions` 补齐项目用到的扩展名，`ignore_dirs` 加上构建产物目录。
 4. **改 `architecture/modules.yml`**：按真实模块登记 `id` / `path` / `parent` / `responsibility` / `allowed_dependencies`，删掉 `core` 和 `feature_demo` 两个示例，并删掉 `src/core`、`src/feature_demo` 占位目录（`fail_on_missing_module_paths` 会检查目录是否存在）。
@@ -261,7 +276,7 @@ sh scripts/adopt.sh --target ../your-project --mode local
    - `Source file is not owned by a registered module`：还有源码目录没登记，补模块或调 `source_roots`。
    - `Undeclared dependency: a -> b`：先打开 `architecture/generated/dependency-report.json` 看实际存在哪些边，**合理的**写进 `allowed_dependencies`，**不合理的**改代码。首次接入可先把 `constraints.yml` 的 `enforce_allowed_dependencies` 设为 `false`，等登记表稳定后再打开。
 6. **`python -m tools.architecture.generate`**，确认 `architecture/diagrams/` 与 `generated/` 已更新。
-7. **先提交基线，再开门禁**：`git add` → `git commit` → 然后 `git config core.hooksPath .githooks`。仓库原来在 `.git/hooks/` 有自定义钩子的话，`core.hooksPath` 会整体接管，需要把原钩子内容并进 `.githooks/pre-commit`。
+7. **先提交基线，再开门禁**：`git add` → `git commit` → 然后 `git config core.hooksPath .githooks`（`adopt.sh` 会自动执行并回读验证）。仓库原来在 `.githooks/pre-commit` 有自定义钩子时不要覆盖：把原文件改名为 `pre-commit.repo`，治理钩子会自动先执行它（`adopt.sh` 默认就是链式处理）。
 8. 仓库原来就有 CI 的话，把 `validate` / `generate --check` / 测试加进已有 workflow（见下文「自动化边界与总入口」）。
 
 ## 本机独享：只自己用，不提交到仓库
@@ -347,6 +362,7 @@ sh scripts/adopt.sh --target ../your-project --mode local
 | `python -m tools.dev.plan_check --check-scope` | 检查当前 Git 暂存区是否超出批准范围 |
 | `python -m tools.dev.change_report` | 输出当前工作区变更报告 |
 | `python -m unittest discover -s tests -v` | 运行模板自测 |
+| `python -m tools.dev.doctor` | 体检：hooksPath、钩子版本、PyYAML、validate、生成物一致性 |
 
 ## 当前静态扫描器支持范围与限制
 
@@ -364,7 +380,7 @@ sh scripts/adopt.sh --target ../your-project --mode local
 
 ## 对 Agent 的重要说明
 
-- `AGENTS.md` 是规则源文件；Agent 配置只做适配，不维护第二套冲突规范。
+- `.agent/PROTOCOL.md` 是规则正文（唯一权威来源）；根 `AGENTS.md` 是入口，`.cursor/rules/` 与 `.claude/settings.json` 只做适配，不维护第二套冲突规范。
 - `approval.json` 是用户审批凭据，Agent 不得创建、编辑或删除。
 - 任务完成并提交后，由用户运行 `python -m tools.dev.archive_plan` 归档当前计划，之后再创建下一项任务。
 - 若需求超出批准模块，先停下来更新计划并重新审批。

@@ -4,7 +4,7 @@
 
 ## 阶段 0 · 分级与勘察（自动，不改代码）
 
-1. 按 `AGENTS.md` 把需求判定为 L1 / L2 / L3。L1 直接做完并汇报，不走后续阶段。
+1. 按 `.agent/PROTOCOL.md`（正文；仓库根 `AGENTS.md` 是入口）把需求判定为 L1 / L2 / L3。L1 直接做完并汇报，不走后续阶段。
 2. L2 / L3：执行只读勘察，遵循 `.agent/prompts/01-discover-and-plan.md`。
 3. 勘察期间不修改任何业务代码、不修改 `architecture/*.yml`。
 

@@ -1,5 +1,17 @@
 #!/bin/sh
+# ai-dev-governance-hook
 # Local commit gate. Install with: git config core.hooksPath .githooks
+#
+# 若同目录存在 pre-commit.repo（adopt.sh 链式接入时保留的原仓库钩子），先执行它，
+# 失败同样阻断提交，避免覆盖团队原有门禁。
+HOOK_DIR=$(dirname "$0")
+if [ -f "$HOOK_DIR/pre-commit.repo" ]; then
+  if ! sh "$HOOK_DIR/pre-commit.repo"; then
+    echo "Repository pre-commit hook failed; commit blocked." >&2
+    exit 1
+  fi
+fi
+
 # Prefer the repository venv so hooks work even when the venv is not activated.
 if [ -x ".venv/bin/python" ]; then
   PYTHON=".venv/bin/python"

@@ -2,7 +2,7 @@
 
 你现在处于计划模式。不要修改业务代码或架构源文件。
 
-1. 阅读 `AGENTS.md`、`architecture/project.yml`、`architecture/modules.yml`、`architecture/constraints.yml`、相关 ADR，以及相关源码与测试。
+1. 阅读 `.agent/PROTOCOL.md`（仓库根 `AGENTS.md` 为入口）、`architecture/project.yml`、`architecture/modules.yml`、`architecture/constraints.yml`、相关 ADR，以及相关源码与测试。
 2. 复述业务目标与非目标。
 3. 识别受影响的模块 ID。把包含关系（父子）与实际依赖关系分开。
 4. 追踪直接影响与下游影响：依赖、数据契约、对外接口、持久化、外部服务与测试。
