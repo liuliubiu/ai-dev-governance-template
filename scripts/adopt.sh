@@ -5,7 +5,7 @@
 set -eu
 
 REPO="https://github.com/liuliubiu/ai-dev-governance-template.git"
-REF="v1.1.0"
+REF="v1.2.0"
 TARGET="."
 MODE="shared"
 FORCE=0
@@ -25,7 +25,7 @@ usage() {
   --target DIR        目标项目根目录（默认当前目录）
   --mode shared       治理文件进入目标仓库、团队共享（默认）
   --mode local        仅本机使用：新增文件写进 .git/info/exclude，不改仓库既有文件
-  --ref TAG           模板版本（默认 v1.1.0）
+  --ref TAG           模板版本（默认 v1.2.0）
   --repo URL          模板仓库地址（默认官方 HTTPS；私有仓库或走 SSH 时覆盖）
   --force             已存在且内容不同的文件也覆盖（先备份，失败时随事务还原）
   --dry-run           只做预检并打印将执行的动作，不写任何文件

@@ -1,4 +1,4 @@
-# AI 规范化开发体系模板（V1.0）
+# AI 规范化开发体系模板（v1.2.0）
 
 这是一个可复制到新项目中的轻量级治理模板。它不绑定某个 AI 编程产品，也不要求目标项目使用某种编程语言。
 
@@ -227,7 +227,7 @@ python -m tools.dev.archive_plan
 
 ### 从 GitHub 拉取后引入（adopt.sh）
 
-模板仓库：`git@github.com:liuliubiu/ai-dev-governance-template.git`，版本用 tag 固定（当前 `v1.1.0`）。在模板仓库里运行：
+模板仓库：`git@github.com:liuliubiu/ai-dev-governance-template.git`，版本用 tag 固定（当前 `v1.2.0`）。在模板仓库里运行：
 
 ```sh
 # 治理文件进入目标仓库，团队共享（默认）
@@ -239,7 +239,7 @@ sh scripts/adopt.sh --target ../your-project --mode local
 # 先预演（只读，不写文件）
 sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 
-# 其他参数：--ref v1.1.0  --repo <SSH/私有地址>  --force 覆盖不同内容
+# 其他参数：--ref v1.2.0  --repo <SSH/私有地址>  --force 覆盖不同内容
 #           --no-merge-agents  --no-hook-chain  --no-hooks
 ```
 
