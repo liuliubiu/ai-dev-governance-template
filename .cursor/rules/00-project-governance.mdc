@@ -1,0 +1,22 @@
+---
+description: 强制执行的架构、计划、审批与校验规则
+alwaysApply: true
+---
+
+# 项目治理
+
+先读仓库根目录的 `AGENTS.md` 并遵照执行。它是指令的唯一权威来源。
+
+L2/L3 任务：先做只读勘察，创建 `.agent/plans/active.json`，列出受影响的模块 ID、预计改动路径、依赖/接口变更、风险与验收标准，然后停下等待用户明确批准。批准前绝不修改业务代码。
+
+用户审批凭据是 `.agent/plans/approval.json`。不要自己创建或修改它；只有在用户审阅计划后、亲自运行 `python -m tools.dev.approve_plan` 时才会生成。
+
+完成已批准的改动之后，运行：
+
+- `python -m tools.architecture.generate`
+- `python -m tools.architecture.validate`
+- `python -m tools.architecture.generate --check`
+- `python -m tools.dev.plan_check --check-scope`
+- 项目相关测试
+
+不要手工编辑生成的 Mermaid 文件或 JSON 依赖报告；修改源元数据后重新运行生成器。对不支持的语言与动态依赖，如实报告局限。

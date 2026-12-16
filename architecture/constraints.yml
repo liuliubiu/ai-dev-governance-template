@@ -1,0 +1,9 @@
+validation:
+  enforce_allowed_dependencies: true    # 出现未声明的依赖就判定失败
+  forbid_cycles: true                   # 禁止模块间循环依赖
+  fail_on_unmapped_source_files: true   # 源码文件必须归属某个已登记模块
+  fail_on_unsupported_languages: false  # 扫描器不支持的语言是否直接判失败
+  fail_on_missing_module_paths: true    # 模块目录不存在就判失败
+
+# 可选的全局规则。模块级 allowed_dependencies 与 forbidden_dependencies 同样会被执行。
+rules: []

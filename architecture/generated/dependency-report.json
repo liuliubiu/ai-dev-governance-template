@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "project": "ReplaceWithYourProjectName",
+  "source_roots": [
+    "src"
+  ],
+  "scanned_files": 2,
+  "analyzed_files": 2,
+  "detected_edges": [],
+  "unmapped_source_files": [],
+  "unsupported_extensions": [],
+  "notes": [
+    "Static source analysis only; runtime calls, reflection, dependency injection, RPC and plugin registration may be missed.",
+    "Only edges that resolve to a registered local module are reported."
+  ]
+}

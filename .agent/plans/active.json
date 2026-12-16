@@ -1,0 +1,12 @@
+{
+  "task_id": "NO-ACTIVE-TASK",
+  "title": "No active task",
+  "status": "idle",
+  "summary": "Create a plan with tools.dev.new_plan before an L2/L3 development task.",
+  "approved_modules": [],
+  "allowed_paths": [],
+  "risks": [],
+  "acceptance_criteria": [],
+  "non_goals": [],
+  "created_at": null
+}

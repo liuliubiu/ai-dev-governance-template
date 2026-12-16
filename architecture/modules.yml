@@ -1,0 +1,24 @@
+# 把下面这些示例模块换成你项目的真实架构。
+# `parent` 只表达父子包含关系；`allowed_dependencies` 表达允许的导入关系。
+# 两者不等价：父子不代表可以互相 import。
+modules:
+  - id: core
+    name: Core
+    path: src/core
+    parent: null
+    responsibility: 共享的底层原语与与业务无关的通用工具。
+    allowed_dependencies: []
+    forbidden_dependencies: []
+    public_interfaces: []
+    status: active
+
+  - id: feature_demo
+    name: Feature Demo
+    path: src/feature_demo
+    parent: null
+    responsibility: 示例业务模块；在你的项目里替换或删除它。
+    allowed_dependencies:
+      - core
+    forbidden_dependencies: []
+    public_interfaces: []
+    status: active

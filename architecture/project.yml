@@ -1,0 +1,80 @@
+project:
+  name: ReplaceWithYourProjectName   # 改成你的项目名
+  language_mode: auto
+  # 源码根目录：扫描与范围检查只看这些目录
+  source_roots:
+    - src
+    - app
+    - lib
+    - packages
+    - backend
+  # C/C++ 头文件搜索目录
+  include_dirs:
+    - include
+    - headers
+  # 扫描时跳过的目录
+  ignore_dirs:
+    - .git
+    - .venv
+    - venv
+    - node_modules
+    - vendor
+    - build
+    - dist
+    - target
+    - __pycache__
+    - .next
+    - .turbo
+  go_mod_file: go.mod
+  # 即使某语言暂无扫描器适配，也要在这里登记扩展名，改动范围门禁才管得住它。
+  code_extensions:
+    - .py
+    - .pyi
+    - .js
+    - .jsx
+    - .mjs
+    - .cjs
+    - .ts
+    - .tsx
+    - .java
+    - .kt
+    - .kts
+    - .go
+    - .c
+    - .h
+    - .cc
+    - .hh
+    - .cpp
+    - .hpp
+    - .cs
+    - .rs
+    - .rb
+    - .php
+    - .swift
+    - .m
+    - .mm
+    - .dart
+    - .scala
+    - .sc
+    - .vue
+    - .svelte
+    - .sql
+  # 已有扫描器适配器的扩展名映射：值决定用哪个语言分析器
+  extensions:
+    .py: python
+    .js: javascript
+    .jsx: javascript
+    .mjs: javascript
+    .cjs: javascript
+    .ts: typescript
+    .tsx: typescript
+    .java: java
+    .go: go
+    .c: cpp
+    .h: cpp
+    .cc: cpp
+    .hh: cpp
+    .cpp: cpp
+    .hpp: cpp
+    .cs: csharp
+    .rs: rust
