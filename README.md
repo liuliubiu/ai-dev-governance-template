@@ -224,6 +224,33 @@ python -m tools.dev.archive_plan
 
 ## 接入已有项目
 
+### 从 GitHub 拉取后引入（adopt.sh）
+
+模板仓库：`git@github.com:liuliubiu/ai-dev-governance-template.git`，版本用 tag 固定（如 `v1.0.0`）。在模板仓库里运行：
+
+```sh
+# 治理文件进入目标仓库，团队共享（默认）
+sh scripts/adopt.sh --target ../your-project --mode shared
+
+# 仅本机使用：写入目标仓库 .git/info/exclude，不提交、不影响同事
+sh scripts/adopt.sh --target ../your-project --mode local
+
+# 其他参数：--ref v1.0.0  --repo <SSH/私有地址>  --force 覆盖不同内容  --dry-run 预演
+```
+
+行为：按白名单新增文件，**已存在且内容不同的一律跳过并列为“冲突”**；不复制 `README.md`；目标没有 `src/` 时才复制示例模块。`--mode local` 还会把引入路径写进目标仓库的 `.git/info/exclude`（要求目标已是 git 仓库）。
+
+| | `--mode shared` | `--mode local` |
+|---|---|---|
+| 文件是否进目标仓库 | 是，正常提交 | 否，写 `.git/info/exclude` 屏蔽 |
+| 团队是否看到 | 看到 | 看不到 |
+| `core.hooksPath` | 提交基线后配置，本机生效 | 同样仅本机生效 |
+| CI 能否检查 | 能（需另加 workflow） | 不能 |
+
+### 手动方式
+
+下面是不使用脚本时的步骤（与 `adopt.sh` 等价）。
+
 已有仓库不要整目录覆盖，按下面顺序做，每一步都能停下来验证。
 
 1. **只复制治理资产**：`tools/`、`scripts/`、`architecture/`、`.agent/`、`.githooks/`、`AGENTS.md`、`pyproject.toml`。已有 `AGENTS.md` 时不要直接覆盖，把模板的「任务分级 / 范围控制 / 完成要求」三节并入你原有的规则；`.gitignore` 用追加方式合并（至少补 `.venv/`、`*.egg-info/`）。`README.md` 保留你自己的。
