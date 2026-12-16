@@ -84,17 +84,17 @@ COMMITTED=0
 rollback() {
   set +e
   printf '\n!! 执行失败，开始回滚...\n' >&2
-  # 1) 链式钩子还原
+  # 1) 删除本次新建的文件（放在链式还原之前：链式换入的 pre-commit 也在 created 里）
+  while IFS= read -r rel; do
+    [ -n "$rel" ] && rm -f "$TARGET/$rel"
+  done < "$TMP/created"
+  # 2) 链式钩子还原：把原钩子从 pre-commit.repo 改回来
   if [ "$CHAIN_HOOK_DONE" = 1 ]; then
     rm -f "$TARGET/.githooks/pre-commit"
     if [ -f "$TARGET/.githooks/pre-commit.repo" ]; then
       mv "$TARGET/.githooks/pre-commit.repo" "$TARGET/.githooks/pre-commit"
     fi
   fi
-  # 2) 删除本次新建的文件
-  while IFS= read -r rel; do
-    [ -n "$rel" ] && rm -f "$TARGET/$rel"
-  done < "$TMP/created"
   # 3) 还原被覆盖 / 追加 / 修改过的文件（$TMP/backup/<rel>）
   if [ -d "$TMP/backup" ]; then
     ( cd "$TMP/backup" && find . -type f -print ) > "$TMP/restore_list" 2>/dev/null
