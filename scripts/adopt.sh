@@ -64,7 +64,7 @@ fi
 SRC="$TMP/src"
 
 NEW=0; UNCHANGED=0; CONFLICT=0
-EXCL=""   # local 模式下需要写进 .git/info/exclude 的条目
+: > "$TMP/new"   # 本次真正新增的相对路径，供 local 模式生成忽略规则
 
 copy_file() {
   rel="$1"
@@ -84,17 +84,12 @@ copy_file() {
     fi
   else
     NEW=$((NEW + 1))
-    if [ "$DRY" = 0 ]; then mkdir -p "$(dirname "$d")"; cp "$s" "$d"; fi
+    if [ "$DRY" = 0 ]; then
+      mkdir -p "$(dirname "$d")"; cp "$s" "$d"
+      printf '%s\n' "$rel" >> "$TMP/new"
+    fi
     printf '新增  %s\n' "$rel"
   fi
-}
-
-add_excl() {
-  p="$1"
-  case "$EXCL" in
-    *"|$p|"*) return 0 ;;
-  esac
-  EXCL="$EXCL|$p|"
 }
 
 printf '>>> 目标: %s   模式: %s%s\n' "$TARGET" "$MODE" "$([ "$DRY" = 1 ] && printf '（dry-run，不写文件）' || true)"
@@ -106,7 +101,6 @@ for dir in architecture .agent tools .githooks .cursor .claude; do
   while IFS= read -r rel; do
     copy_file "$rel"
   done < "$TMP/list"
-  if [ -s "$TMP/list" ] && [ "$MODE" = "local" ]; then add_excl "/$dir/"; fi
 done
 
 # 2) 单文件
@@ -116,7 +110,6 @@ for rel in AGENTS.md \
            tests/test_governance.py \
            pyproject.toml requirements.txt; do
   copy_file "$rel"
-  if [ "$MODE" = "local" ] && [ -f "$SRC/$rel" ]; then add_excl "/$rel"; fi
 done
 
 # 3) .gitignore 只在 shared 模式、且目标没有时才放；local 模式不碰
@@ -132,7 +125,6 @@ if [ -d "$SRC/src" ] && [ ! -d "$TARGET/src" ]; then
   while IFS= read -r rel; do
     copy_file "$rel"
   done < "$TMP/list"
-  if [ "$MODE" = "local" ]; then add_excl "/src/"; fi
   printf '提示  已复制示例模块 src/core、src/feature_demo，请尽快替换为真实模块\n'
 else
   printf '跳过  src/（目标已有 src，或模板未提供示例）\n'
@@ -147,18 +139,25 @@ if [ "$MODE" = "local" ]; then
     EXCL_FILE="$TARGET/.git/info/exclude"
     if [ "$DRY" = 0 ]; then
       [ -f "$EXCL_FILE" ] || { mkdir -p "$(dirname "$EXCL_FILE")"; : > "$EXCL_FILE"; }
-      if ! grep -q "AI 治理模板" "$EXCL_FILE" 2>/dev/null; then
+      if grep -q "AI 治理模板" "$EXCL_FILE" 2>/dev/null; then
+        printf '>>> .git/info/exclude 已含治理模板规则，未重复写入\n'
+      elif [ ! -s "$TMP/new" ]; then
+        printf '>>> 本次没有新增文件，无需写忽略规则\n'
+      else
         {
           printf '\n# --- AI 治理模板（adopt.sh local 模式）---\n'
           printf '/.venv/\n'
           printf '*.egg-info/\n'
-          IFS='|'
-          for p in $EXCL; do [ -n "$p" ] && printf '%s\n' "$p"; done
-          unset IFS
+          while IFS= read -r rel; do
+            case "$rel" in
+              architecture/*|.agent/*|tools/*|.githooks/*|.cursor/*|.claude/*|src/*)
+                printf '/%s/\n' "${rel%%/*}" ;;
+              *)
+                printf '/%s\n' "$rel" ;;
+            esac
+          done < "$TMP/new" | sort -u
         } >> "$EXCL_FILE"
         printf '>>> 已写入忽略规则: %s\n' "$EXCL_FILE"
-      else
-        printf '>>> .git/info/exclude 已含治理模板规则，未重复写入\n'
       fi
     else
       printf '>>> [dry-run] 将把忽略规则追加到 %s\n' "$EXCL_FILE"
