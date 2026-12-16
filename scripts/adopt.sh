@@ -471,6 +471,11 @@ if [ "$SET_HOOKS" = 1 ]; then
   fi
 fi
 
+if [ "${ADOPT_DEBUG_FAIL_POINT:-}" = "final" ]; then
+  printf 'ADOPT_DEBUG_FAIL_POINT=final 触发（测试用，模拟落位完成后失败）\n' >&2
+  exit 1
+fi
+
 if [ -f "$TARGET/.githooks/pre-commit" ]; then
   chmod +x "$TARGET/.githooks/pre-commit" 2>/dev/null || true
 fi
