@@ -5,14 +5,17 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from tools.dev.plan_utils import PLAN_PATH, APPROVAL_PATH
+from tools.dev.plan_utils import PLAN_PATH
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create a fresh pending development plan")
     parser.add_argument("--id", required=True, help="Task ID, e.g. TASK-2026-001")
     parser.add_argument("--title", required=True)
-    parser.add_argument("--module", action="append", dest="modules", required=True, help="Module ID; repeat for multiple modules")
+    scope = parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--module", action="append", dest="modules", help="Repeat for each source module")
+    scope.add_argument("--no-source", action="store_true", help="Only files outside managed source code")
+    parser.add_argument("--feature", action="append", default=[], help="Expected feature ID, repeatable")
     args = parser.parse_args()
     root = Path.cwd()
     plan_file = root / PLAN_PATH
@@ -27,8 +30,13 @@ def main() -> int:
         "title": args.title,
         "status": "pending_approval",
         "summary": "Describe the business requirement and proposed implementation.",
-        "approved_modules": args.modules,
-        "allowed_paths": ["src/**", "app/**", "lib/**", "packages/**", "backend/**", "tests/**", "architecture/**", "docs/**", "README.md", "AGENTS.md", "CHANGELOG.md", "requirements.txt", "pyproject.toml", "tools/**", "scripts/**", ".cursor/**", ".claude/**", ".githooks/**", ".agent/plans/**"],
+        "approved_modules": args.modules or [],
+        "no_source": args.no_source,
+        "expected_features": args.feature,
+        "expected_files": [],
+        "downstream_impact": [],
+        "manual_checks": [],
+        "allowed_paths": [".agent/plans/**", "architecture/**"],
         "risks": ["List compatibility and regression risks."],
         "acceptance_criteria": ["Replace this with measurable acceptance criteria."],
         "non_goals": [],
@@ -37,9 +45,6 @@ def main() -> int:
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     plan_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    approval_file = root / APPROVAL_PATH
-    if approval_file.exists():
-        approval_file.unlink()
     print(f"Created {PLAN_PATH}. Complete the plan, review it, then run: python -m tools.dev.approve_plan")
     return 0
 

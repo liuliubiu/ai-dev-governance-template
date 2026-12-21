@@ -6,6 +6,7 @@ set -eu
 
 REPO="https://github.com/liuliubiu/ai-dev-governance-template.git"
 REF="v1.2.0"
+REMOTE=0
 TARGET="."
 MODE="shared"
 FORCE=0
@@ -25,8 +26,8 @@ usage() {
   --target DIR        目标项目根目录（默认当前目录）
   --mode shared       治理文件进入目标仓库、团队共享（默认）
   --mode local        仅本机使用：新增文件写进 .git/info/exclude，不改仓库既有文件
-  --ref TAG           模板版本（默认 v1.2.0）
-  --repo URL          模板仓库地址（默认官方 HTTPS；私有仓库或走 SSH 时覆盖）
+  --ref TAG           显式拉取远端版本，省略 --ref 与 --repo 时使用脚本所在模板
+  --repo URL          从指定仓库拉取（请同时指定 --ref）
   --force             已存在且内容不同的文件也覆盖（先备份，失败时随事务还原）
   --dry-run           只做预检并打印将执行的动作，不写任何文件
   --no-merge-agents   已有 AGENTS.md 时不追加治理入口标记块（默认追加，仅 shared）
@@ -44,8 +45,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="${2:?--target 需要一个目录}"; shift 2 ;;
     --mode) MODE="${2:?--mode 需要 shared 或 local}"; shift 2 ;;
-    --ref) REF="${2:?--ref 需要一个版本}"; shift 2 ;;
-    --repo) REPO="${2:?--repo 需要仓库地址}"; shift 2 ;;
+    --ref) REMOTE=1; REF="${2:?--ref 需要一个版本}"; shift 2 ;;
+    --repo) REMOTE=1; REPO="${2:?--repo 需要仓库地址}"; shift 2 ;;
     --force) FORCE=1; shift ;;
     --dry-run) DRY=1; shift ;;
     --no-merge-agents) MERGE_AGENTS=0; shift ;;
@@ -275,6 +276,7 @@ plan_hook() {
 
 printf '>>> 目标: %s   模式: %s%s\n' "$TARGET" "$MODE" "$([ "$DRY" = 1 ] && printf '（dry-run，不写文件）' || true)"
 
+if [ "$REMOTE" = 1 ]; then
 printf '>>> 拉取模板 %s @ %s\n' "$REPO" "$REF"
 if ! git clone --quiet --depth 1 --branch "$REF" "$REPO" "$TMP/src" 2>"$TMP/clone.err"; then
   cat "$TMP/clone.err" >&2
@@ -282,22 +284,36 @@ if ! git clone --quiet --depth 1 --branch "$REF" "$REPO" "$TMP/src" 2>"$TMP/clon
   exit 1
 fi
 SRC="$TMP/src"
+else
+  SRC="$(cd "$(dirname "$0")/.." && pwd)"
+  printf '>>> 使用本地模板 %s\n' "$SRC"
+fi
+[ "$SRC" != "$TARGET" ] || { printf '禁止向模板自身引入\n' >&2; exit 1; }
 
 # 1) 目录：逐文件规划；.githooks/pre-commit 单独处理
 for dir in architecture .agent tools .githooks .cursor .claude; do
   [ -d "$SRC/$dir" ] || continue
   ( cd "$SRC" && find "$dir" -type f ) > "$TMP/list"
   while IFS= read -r rel; do
-    [ "$rel" = ".githooks/pre-commit" ] && continue
+    case "$rel" in
+      .githooks/pre-commit|.githooks/pre-commit.repo|*/__pycache__/*|*.pyc|.agent/plans/*|.agent/reports/*|architecture/features.yml|architecture/diagrams/*|architecture/generated/*|architecture/decisions/ADR-*) continue ;;
+    esac
     plan_file "$rel"
   done < "$TMP/list"
 done
+# Do not import task history, personal receipts or project-specific maps.
+if [ ! -e "$TARGET/.agent/plans/active.json" ] && [ ! -L "$TARGET/.agent/plans/active.json" ]; then
+  check_ancestors ".agent/plans/active.json" || true
+  printf '%s\n' ".agent/plans/active.json" >> "$TMP/plan_new"
+  NEW=$((NEW + 1))
+  printf '新增    .agent/plans/active.json（空计划）\n'
+fi
 plan_hook
 
 # 2) 单文件
 for rel in scripts/install.sh scripts/install.ps1 \
            scripts/enable-git-hooks.sh scripts/enable-git-hooks.ps1 \
-           tests/test_governance.py \
+           tests/test_governance.py tests/test_features.py \
            pyproject.toml requirements.txt; do
   plan_file "$rel"
 done
@@ -313,8 +329,8 @@ else
 fi
 
 # 5) 示例 src：仅当目标还没有 src 目录时复制
-if [ -d "$SRC/src" ] && [ ! -d "$TARGET/src" ]; then
-  ( cd "$SRC" && find src -type f ) > "$TMP/list"
+if [ -d "$SRC/src/core" ] && [ -d "$SRC/src/feature_demo" ] && [ ! -d "$TARGET/src" ]; then
+  ( cd "$SRC" && find src/core src/feature_demo -type f \( -name "__init__.py" -o -name ".gitkeep" \) ) > "$TMP/list"
   while IFS= read -r rel; do
     plan_file "$rel"
   done < "$TMP/list"
@@ -382,7 +398,11 @@ written=0
 while IFS= read -r rel; do
   [ -n "$rel" ] || continue
   create_parents "$(dirname "$rel")"
-  cp "$SRC/$rel" "$TARGET/$rel"
+  if [ "$rel" = ".agent/plans/active.json" ]; then
+    printf '%s\n' '{"task_id":"NO-ACTIVE-TASK","title":"No active task","status":"idle","summary":"","approved_modules":[],"allowed_paths":[]}' > "$TARGET/$rel"
+  else
+    cp "$SRC/$rel" "$TARGET/$rel"
+  fi
   printf '%s\n' "$rel" >> "$TMP/created"
   written=$((written + 1))
   if [ "${ADOPT_DEBUG_FAIL_AFTER:-0}" != "0" ] && [ "$written" -ge "${ADOPT_DEBUG_FAIL_AFTER}" ]; then
@@ -413,7 +433,7 @@ if [ "$APPEND_AGENTS" = 1 ]; then
     printf '\n'
     printf '%s\n' "$AGENTS_BEGIN"
     printf '## AI 开发治理协议（ai-dev-governance-template 引入）\n\n'
-    printf '本仓库的 AI 开发须遵循 `.agent/PROTOCOL.md`：L2/L3 任务先写 `.agent/plans/active.json` 并停下等待用户批准（`python -m tools.dev.approve_plan`），未批准不得修改业务代码；完成后运行 `python -m tools.architecture.validate`、`python -m tools.dev.plan_check --check-scope` 与相关测试。入口与流程见 `.agent/prompts/00-orchestrate.md`。\n'
+    printf 'AI 开发先读 `.agent/PROTOCOL.md` 与 `.agent/prompts/00-orchestrate.md`，遵循计划审批、功能核对和人工验收流程。\n'
     printf '%s\n' "$AGENTS_END"
   } >> "$TARGET/AGENTS.md"
 fi
@@ -437,11 +457,11 @@ if [ "$MODE" = "local" ]; then
       {
         printf '\n# --- AI 治理模板（adopt.sh local 模式）---\n'
         printf '/.venv/\n'
-        printf '*.egg-info/\n'
+        printf '*.egg-info/\n__pycache__/\n'
         while IFS= read -r rel; do
           [ -n "$rel" ] || continue
           case "$rel" in
-            architecture/*|.agent/*|tools/*|.githooks/*|.cursor/*|.claude/*|src/*)
+            architecture/*|.agent/*)
               printf '/%s/\n' "${rel%%/*}" ;;
             *)
               printf '/%s\n' "$rel" ;;
@@ -486,10 +506,10 @@ printf '\n后续步骤：\n'
 printf '  1. 安装依赖：pip install -r requirements.txt && pip install -e .   （或运行 scripts/install.sh；Python 工具至少需要 PyYAML）\n'
 printf '  2. 改 architecture/project.yml：source_roots、code_extensions、ignore_dirs\n'
 printf '  3. 改 architecture/modules.yml：登记真实模块，删掉示例 core / feature_demo\n'
-printf '  4. 运行 python -m tools.architecture.validate 与 python -m tools.architecture.generate\n'
+printf '  4. 依照 .agent/prompts/04-adopt-into-project.md 构建 architecture/features.yml，再运行 python -m tools.architecture.generate 和 python -m tools.architecture.validate\n'
 printf '  5. 体检：python -m tools.dev.doctor\n'
 if [ "$MODE" = "shared" ]; then
-  printf '  6. 提交基线（门禁已在本次配置；若目标当时不是 git 仓库，请提交后执行 git config core.hooksPath .githooks）\n'
+  printf '  6. 确认忽略审批凭据与临时报告，按计划验收基线，不能直接提交\n'
 else
   printf '  6. 用 git status --short 确认工作区仍干净；不要执行 git clean -fdX\n'
 fi

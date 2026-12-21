@@ -1,20 +1,14 @@
-# 只读勘察与计划提示词
+# 只读勘察与计划
 
-你现在处于计划模式。不要修改业务代码或架构源文件。
+先读协议、README、架构配置、功能清单、相关决策、代码、实际测试和部署入口。检查工作区已有修改，记录与本任务无关的内容，不覆盖、不混入。
 
-1. 阅读 `.agent/PROTOCOL.md`（仓库根 `AGENTS.md` 为入口）、`architecture/project.yml`、`architecture/modules.yml`、`architecture/constraints.yml`、相关 ADR，以及相关源码与测试。
-2. 复述业务目标与非目标。
-3. 识别受影响的模块 ID。把包含关系（父子）与实际依赖关系分开。
-4. 追踪直接影响与下游影响：依赖、数据契约、对外接口、持久化、外部服务与测试。
-5. 明确列出不确定项与静态分析的盲区，不要靠猜测补全。
-6. 创建或更新 `.agent/plans/active.json`，包含：
-   - `task_id` 与 `title`；
-   - 简明的 `summary`；
-   - `approved_modules`（此处只是提议，尚未获批）；
-   - `allowed_paths`；
-   - `expected_dependency_changes` 与 `expected_interface_changes`；
-   - `risks`、`non_goals`，以及可度量的 `acceptance_criteria`。
-7. 报告：预计改动的模块/文件、明确不在范围内的文件、风险、需要运行的测试、需要更新的架构产物、未解决的问题。
-8. 停下等待。用户必须审阅计划，并由其本人运行 `python -m tools.dev.approve_plan`。
+从“谁想完成什么”描述需求。按功能图追踪入口、界面或命令、处理逻辑、数据读写、外部接口、运行配置、部署和测试。核实关键文件与代码段。区分包含、允许依赖、扫描证据和推测。列出直接修改、可能波及、明确不动和仍需确认的部分。
 
-不要创建 `.agent/plans/approval.json`。不要修改业务代码。
+新建计划时重复使用 `--module`、`--feature`；不改受管源码时用 `--no-source`。已有活动任务不得覆盖。补齐以下字段。
+
+- `summary` 用用户看得懂的话说怎么改。`approved_modules` 只写拟改技术模块。
+- `expected_features` 列功能 ID，`expected_files` 列预计文件或模式。没有清单时说明依据与限制。`downstream_impact` 逐条写出间接影响和原因。
+- `allowed_paths` 只保留计划、确实会变的生成物和拟改路径。测试、配置和脚本也要逐项考虑。预计清单用于对照，允许范围控制编辑。
+- `expected_dependency_changes`、`expected_interface_changes`、`risks`、`non_goals`、`acceptance_criteria` 和 `manual_checks` 写明依赖、契约、风险、非目标、测试命令、用户操作和预期结果。L3 补迁移与回滚。
+
+展示摘要后停止，不能代审批。

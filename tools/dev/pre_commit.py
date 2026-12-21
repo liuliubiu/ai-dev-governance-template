@@ -3,6 +3,9 @@ from __future__ import annotations
 import subprocess
 import sys
 
+from tools.dev.accept_changes import verify
+from tools.dev.plan_check import git_paths, managed
+
 
 def run(command: list[str], label: str) -> bool:
     print(f"\n== {label} ==")
@@ -32,6 +35,12 @@ def main() -> int:
             return 1
     if in_git and has_staged_changes():
         if not run([sys.executable, "-m", "tools.dev.plan_check", "--check-scope", "--staged"], "Approved plan and staged-file scope"):
+            return 1
+        try:
+            if managed(git_paths(True)):
+                verify()
+        except (RuntimeError, ValueError, OSError) as exc:
+            print(f"Commit blocked: {exc}")
             return 1
     print("\nAll pre-commit governance checks passed.")
     return 0

@@ -4,8 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from tools.dev.plan_utils import check_approval
-from tools.governance.config import load_config, find_module_for_path
+from tools.dev.plan_check import check_scope, private_receipt
 
 
 def _collect_paths(value, found: list[str]) -> None:
@@ -30,34 +29,25 @@ def main() -> int:
     _collect_paths(event.get("tool_input", event), paths)
     if not paths:
         return 0
-    config = load_config()
-    source_roots = [str(p).replace("\\", "/").strip("/") for p in config["project"].get("source_roots", [])]
-    modules = config["modules"]
     root = Path.cwd().resolve()
     relevant = []
     for raw in paths:
-        candidate = Path(raw)
         try:
-            rel = candidate.resolve().relative_to(root).as_posix() if candidate.is_absolute() else candidate.as_posix()
+            rel = Path(raw).resolve().relative_to(root).as_posix()
         except ValueError:
             continue
-        rel = rel.replace("\\", "/").lstrip("./")
-        if any(rel == sr or rel.startswith(sr + "/") for sr in source_roots):
-            relevant.append(rel)
-    if not relevant:
-        return 0
-
-    ok, message, plan = check_approval(root)
-    if not ok:
-        print("Blocked application-code edit: " + message, file=sys.stderr)
-        return 2
-    assert plan is not None
-    approved = set(str(x) for x in plan.get("approved_modules", []))
-    for rel in relevant:
-        module_id = find_module_for_path(rel, modules)
-        if not module_id or ("*" not in approved and module_id not in approved):
-            print(f"Blocked application-code edit outside approved modules: {rel} (module={module_id})", file=sys.stderr)
+        if private_receipt(rel):
+            print("Approval receipts are user-only.", file=sys.stderr)
             return 2
+        if rel != ".agent/plans/active.json":
+            relevant.append(rel)
+    try:
+        issues = check_scope(relevant)
+    except RuntimeError as exc:
+        issues = [str(exc)]
+    if issues:
+        print("\n".join(issues), file=sys.stderr)
+        return 2
     return 0
 
 

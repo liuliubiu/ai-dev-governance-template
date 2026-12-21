@@ -1,12 +1,35 @@
-# AI 规范化开发体系模板（v1.2.0）
+# AI 规范化开发体系模板
 
 这是一个可复制到新项目中的轻量级治理模板。它不绑定某个 AI 编程产品，也不要求目标项目使用某种编程语言。
+
+## 先看项目能做什么
+
+用浏览器打开本地的 [项目地图](architecture/diagrams/features.html)，在顶部切换 **功能地图** 和 **项目架构**。网页包含全部图形和数据，离线可用。这里展示模板自身，接入其他项目时按 [接入指南](.agent/prompts/04-adopt-into-project.md) 重新取证。
+
+日常只需把需求交给 Agent，要求遵循 [统一流程](.agent/prompts/00-orchestrate.md)。第一次确认改什么。第二次先看报告、亲自操作，再确认这版可以提交。推送需明确远端和分支，部署另行审批。
+
+### 地图怎么读
+
+| 想知道什么 | 去哪里看 | 怎么读 |
+|---|---|---|
+| 项目能做什么 | 功能地图 → 综合 | 一个框是一项功能。模板上排三项串起一次开发，下排是查阅工具和项目接入。 |
+| 谁先做、失败怎么办 | 双击功能 → 流程 | 顺着浅蓝实线读。橙色虚线按所标条件退回。点步骤查看与其他功能如何交接。 |
+| 执行时用到了谁 | 依赖 | 紫色虚线指向用到的程序或数据。点线看具体调用方、作用对象和依据。 |
+| 怎么安装、如何验证 | 双击功能 → 测试与部署 | 绿色虚线指向安装、启动或检查的对象。 |
+| 在哪段代码 | 双击功能 → 代码 | 按职责查文件、行号、函数和共用者。没有行号时只定位到文件。 |
+| 项目用了哪些技术 | 项目架构 | 按界面、开发、数据、测试、部署、维护汇总。虚线标明具体动作。点框查证据和对应功能。待盘点表示缺少记录。 |
+
+例如，审批时读取 `active.json`，核验时再次读取该文件和 `approval.json`。读文件不会重新执行创建计划的步骤。打开已有网页可以随时查阅，只有生成地图时才会运行扫描器。两个框并排或没有连线，都不能据此判断能否并行或独立运行。
+
+滚轮缩放，拖动画布平移，双击空白或按 `F` 适应画布。按 `/` 搜索功能、文件、函数或技术，按 `Esc` 关闭详情或返回。收起的目录可从左上角打开。右上角“读图说明”可随时查阅。
+
+技术模块的包含、静态导入和允许依赖仍分别见原三张图。页面源码位于 [architecture/views](architecture/views)，修改源码或清单后用 `python -m tools.architecture.generate` 重新生成，勿直接编辑生成的 HTML。
 
 ## 语言约定
 
 - 文档、规则、提示词统一用中文表达，便于团队阅读。
 - 标识符保持原样，不翻译：模块 ID、字段名（如 `allowed_dependencies`、`pending_approval`）、文件路径、命令与命令行参数。
-- 代码注释与 CLI 输出暂保留英文。原因：测试与脚本按英文串断言，报错串也更好检索。若确实需要，可另行中文化并同步更新测试。
+- 用户地图和影响报告使用中文，底层校验命令保留英文诊断。
 
 ## 设计原则
 
@@ -33,6 +56,7 @@ pyproject.toml                    # 让 src 下的模块可被导入（pip insta
 .agent/plans/approval.json        # 人工审批凭据（不要由 Agent 生成）
 architecture/project.yml          # 项目与扫描器配置
 architecture/modules.yml          # 模块层级、职责、允许依赖
+architecture/features.yml         # 跨目录的功能、部件、代码标记与关系证据
 architecture/constraints.yml      # 架构检查规则
 architecture/diagrams/            # 自动生成的 Mermaid 图
 architecture/generated/           # 自动生成的依赖报告
@@ -149,14 +173,20 @@ chmod +x .githooks/pre-commit
 
 `parent` 是包含关系，`allowed_dependencies` 是依赖约束，两者不等价。
 
-### 4. 生成架构图与扫描报告
+### 4. 生成功能地图与扫描报告
+
+按 [清单字段和示例](.agent/prompts/04-adopt-into-project.md) 登记 `architecture/features.yml`。可跨语言和目录登记，分组、功能、实现位置逐层展开。模板自身有六个功能。旧项目不提供清单时，继续生成原有三图与依赖报告。首次生成后将功能索引连同清单一并纳入版本管理，后续才能追踪删除前的位置。
 
 ```bash
 python -m tools.architecture.generate
 python -m tools.architecture.validate
 ```
 
-生成的文件：
+建图后可用的文件包括
+
+- `architecture/diagrams/features.html` 离线功能地图，无需服务器或 Mermaid 插件。
+- `architecture/diagrams/features.mmd` 按功能分组的步骤图，技术依赖请看离线页面。
+- `architecture/generated/features.json` 代码位置和未归类文件。
 
 - `architecture/diagrams/hierarchy.mmd`：模块父子包含图。
 - `architecture/diagrams/dependencies.mmd`：扫描到的实际静态依赖图。
@@ -182,23 +212,13 @@ python -m tools.architecture.validate
 python -m tools.dev.new_plan --id TASK-001 --title "增加数据导入功能" --module core --module feature_demo
 ```
 
-随后由 Agent 完善 `.agent/plans/active.json` 中的 `summary`、`risks`、`acceptance_criteria`、`allowed_paths` 和 `approved_modules`。此阶段不能修改业务代码。
+也可用 `python -m tools.dev.new_plan --id TASK-002 --title "更新验收说明" --no-source --feature delivery`。按 [计划清单](.agent/prompts/01-discover-and-plan.md) 补全。预计文件用于核对，允许路径限制范围。每批修改都要检查新增、未暂存和已暂存内容。
 
-### 6. 人工审批计划
+### 6. 批准计划
 
-先审查计划文件，再由用户亲自在终端执行：
+用户本人审阅并运行 `python -m tools.dev.approve_plan`，照提示输入确认词。审批与计划原始字节绑定。修改计划后需重新批准。不要提交任何审批凭据。
 
-```bash
-python -m tools.dev.approve_plan
-```
-
-输入提示要求的 `APPROVE TASK-001`。脚本会创建 `.agent/plans/approval.json`，其中记录计划文件 SHA-256、审批人和时间。
-
-不要让 Agent 代替用户执行审批，也不要把审批凭据作为普通计划内容交给 Agent 自行修改。
-
-### 7. 开发与提交
-
-Agent 按已批准范围修改代码，更新模块台账（只有架构真的变化时才更新），然后运行：
+### 7. 修改后核对
 
 ```bash
 python -m tools.architecture.generate
@@ -206,28 +226,26 @@ python -m tools.architecture.validate
 python -m tools.architecture.generate --check
 python -m tools.dev.plan_check --check-scope
 python -m unittest discover -s tests -v
+python -m tools.dev.change_report --html
 ```
 
-将变更加入暂存区后提交：
+按项目运行实际测试。报告可重复添加 `--test-result "命令与实际结果"`，标明提供者记录。打开本地 `architecture/diagrams/changes.html` 查看当前功能标记。它是一次性快照，需重新运行报告刷新，不参与生成物一致性检查。已删除的功能看文字报告。只有旧版计划时显示实际发现，不补造预计结果。
 
-```bash
-git add .
-git commit -m "feat: add data import"
-```
+报告对照 HEAD 与工作区，用旧索引和当前清单定位变更。共享文件未命中登记区间时提示待核实。相邻功能只是可能波及的线索。二进制、动态调用、仅本机保存的索引和不完整的清单需要人工补充。不要把全部 Git 差异都归因于本次任务。
 
-Git Hook 会再次检查架构规则、图表是否同步、代码变更是否在已批准模块内，并运行测试。
+### 8. 试用、验收和提交
 
-任务完成并提交后，由用户归档计划，避免下一项任务覆盖历史审批记录：
+Agent 分文件审阅、只暂存任务内容，运行 `python -m tools.dev.plan_check --check-scope --staged`，展示暂存差异与用户手测清单。验收要求没有其他未暂存和未跟踪的工作文件，避免把试用结果错误地对应到另一份代码。遇到其他工作先隔离任务，不清理用户文件。
 
-```bash
-python -m tools.dev.archive_plan
-```
+用户试用满意后在交互终端执行 `python -m tools.dev.accept_changes`，按提示输入 `ACCEPT 任务编号`。此命令只记录许可。Agent 执行 `python -m tools.dev.pre_commit` 后按授权提交。Git 钩子再次校验计划、基线与暂存树。推送须说明远端与分支。用户本人执行 `python -m tools.dev.archive_plan` 归档。
+
+生产发布走单独的受保护环境，采用短期身份、最小权限与可追踪构建版本。先验证测试环境和数据回滚能力，再批准生产环境，检查健康状态。失败按预案停止推广并恢复已验证版本。模板只提供流程，未绑定部署平台。
 
 ## 接入已有项目
 
-### 从 GitHub 拉取后引入（adopt.sh）
+### 使用本地模板接入
 
-模板仓库：`git@github.com:liuliubiu/ai-dev-governance-template.git`，版本用 tag 固定（当前 `v1.2.0`）。在模板仓库里运行：
+默认使用脚本所在模板。显式指定 `--ref` 时会拉取对应远端版本，旧版可能没有新功能。请先预演，确认冲突和目标后再安装。
 
 ```sh
 # 治理文件进入目标仓库，团队共享（默认）
@@ -249,10 +267,10 @@ sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 - **已有 `AGENTS.md`**（shared 模式）：在末尾追加带 `<!-- ai-dev-governance:begin/end -->` 标记的入口块，指向 `.agent/PROTOCOL.md`，原内容一字不动；重复执行不重复追加。`--no-merge-agents` 可关；local 模式不碰已跟踪文件。
 - **已有 `.githooks/pre-commit`**（shared 模式）：**链式**保留——原钩子改名为 `pre-commit.repo`，治理钩子会先执行它，再跑治理检查。`--no-hook-chain` 可关；local 模式遇到它会预检失败（不改仓库文件）。
 - **自动接线**：结尾执行并回读验证 `git config core.hooksPath .githooks`（`--no-hooks` 可关）；目标不是 git 仓库时跳过并提示。
-- **不复制** `README.md`；目标没有 `src/` 时才复制示例模块。
+- **不复制** `README.md`、模板功能清单、生成图、活动任务和审批记录；目标没有 `src/` 时才复制示例模块。
 - `--mode local` 把本次**实际新增**的路径写进目标 `.git/info/exclude`。
 
-引入后体检（5 项：hooksPath、钩子版本、PyYAML、validate、生成物一致性）：`python -m tools.dev.doctor`。
+按 04 建图后体检（5 项：hooksPath、钩子版本、PyYAML、validate、生成物一致性）：`python -m tools.dev.doctor`。
 
 | | `--mode shared` | `--mode local` |
 |---|---|---|
@@ -262,90 +280,19 @@ sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 | `core.hooksPath` | 自动设置并回读验证（本机生效） | 同样仅本机生效 |
 | CI 能否检查 | 能（需另加 workflow） | 不能 |
 
-### 手动方式
+### 升级已有项目
 
-下面是不使用脚本时的步骤（与 `adopt.sh` 等价）。
+先在独立分支审查预演结果，保留原有 AGENTS、项目台账、钩子和审批历史。手动合并冲突并升级配套工具与测试，避免不同版本混用。已有任务可按原版本完结归档，或保留原计划与凭据，在新版下另做成果验收。不要修改已批准计划。旧版本已跟踪的审批凭据需要由用户先处理。确认 Git 忽略以下文件。
 
-已有仓库不要整目录覆盖，按下面顺序做，每一步都能停下来验证。
+```gitignore
+.agent/plans/**/approval.json
+/architecture/diagrams/changes.html
+__pycache__/
+```
 
-1. **只复制治理资产**：`tools/`、`scripts/`、`architecture/`、`.agent/`（含 `PROTOCOL.md` 正文）、`.githooks/`、`AGENTS.md`（作为入口）、`pyproject.toml`。已有 `AGENTS.md` 时不要覆盖，只在末尾追加一段指向 `.agent/PROTOCOL.md` 的说明（`adopt.sh` 会自动追加带标记的块，不用把协议正文塞进 `AGENTS.md`）；`.gitignore` 用追加方式合并（至少补 `.venv/`、`*.egg-info/`）。`README.md` 保留你自己的。
-2. **装依赖**：`pip install -r requirements.txt` 和 `pip install -e .`。后一条让 `src` 下的模块可被 `import`，同时把 `pyproject.toml` 的 `name` 改成项目名。非 Python 项目可跳过并删掉 `pyproject.toml`。
-3. **改 `architecture/project.yml`**：`source_roots` 填真实源码根目录，`code_extensions` 补齐项目用到的扩展名，`ignore_dirs` 加上构建产物目录。
-4. **改 `architecture/modules.yml`**：按真实模块登记 `id` / `path` / `parent` / `responsibility` / `allowed_dependencies`，删掉 `core` 和 `feature_demo` 两个示例，并删掉 `src/core`、`src/feature_demo` 占位目录（`fail_on_missing_module_paths` 会检查目录是否存在）。
-5. **第一次跑 `python -m tools.architecture.validate`**，通常会遇到两类报错，处理顺序如下：
-   - `Source file is not owned by a registered module`：还有源码目录没登记，补模块或调 `source_roots`。
-   - `Undeclared dependency: a -> b`：先打开 `architecture/generated/dependency-report.json` 看实际存在哪些边，**合理的**写进 `allowed_dependencies`，**不合理的**改代码。首次接入可先把 `constraints.yml` 的 `enforce_allowed_dependencies` 设为 `false`，等登记表稳定后再打开。
-6. **`python -m tools.architecture.generate`**，确认 `architecture/diagrams/` 与 `generated/` 已更新。
-7. **先提交基线，再开门禁**：`git add` → `git commit` → 然后 `git config core.hooksPath .githooks`（`adopt.sh` 会自动执行并回读验证）。仓库原来在 `.githooks/pre-commit` 有自定义钩子时不要覆盖：把原文件改名为 `pre-commit.repo`，治理钩子会自动先执行它（`adopt.sh` 默认就是链式处理）。
-8. 仓库原来就有 CI 的话，把 `validate` / `generate --check` / 测试加进已有 workflow（见下文「自动化边界与总入口」）。
+治理工具仍需 Python 和 PyYAML。目标项目可以使用其他语言。按 04 在目标项目生成视图，重新运行测试和体检。如需回退，恢复升级前的工具、钩子和架构配置，再从原台账生成图表。local 模式仅在本机使用，CI 看不到本地文件，删除被忽略文件会丢失本机配置。
 
-## 本机独享：只自己用，不提交到仓库
-
-团队仓库里不想出现这些文件时，用 **`.git/info/exclude`** 排除。它是本机私有文件，不进版本库、不推送、同事看不到；**不要改仓库的 `.gitignore`**，那是受版本控制的，改了对所有人生效。
-
-1. **只复制不会与仓库重名的内容**：`AGENTS.md`（仓库没有时才放）、`architecture/`、`.agent/`、`.cursor/`、`.claude/`、`tools/`、`.githooks/`、`tests/test_governance.py`。
-   **不要**复制模板的 `README.md`、`.gitignore`、`src/`、`pyproject.toml`、`requirements.txt`、`scripts/`——它们与真实项目重名，会覆盖或混入已有文件。依赖只需自行安装 `pip install PyYAML`。
-2. **追加本机排除规则**：
-
-   ```sh
-   cat >> .git/info/exclude <<'EOF'
-   # --- AI 治理模板：仅本机使用，不提交 ---
-   /AGENTS.md
-   /architecture/
-   /.agent/
-   /.cursor/
-   /.claude/
-   /tools/
-   /.githooks/
-   /tests/test_governance.py
-   /.venv/
-   EOF
-   ```
-
-   PowerShell：
-
-   ```powershell
-   @'
-   # --- AI 治理模板：仅本机使用，不提交 ---
-   /AGENTS.md
-   /architecture/
-   /.agent/
-   /.cursor/
-   /.claude/
-   /tools/
-   /.githooks/
-   /tests/test_governance.py
-   /.venv/
-   '@ | Add-Content .git\info\exclude -Encoding UTF8
-   ```
-
-3. `git config core.hooksPath .githooks` 只写本机 `.git/config`，不会传给同事。
-4. **验证**：`git status --short` 应为空；`git add -A` 后再看仍为空；同事 clone 下来只有原项目文件、`core.hooksPath` 为空。
-5. 模板里的 `architecture/modules.yml` 要改成真实模块（`path` 指向仓库真实目录、`source_roots` 指向真实源码根），它只是你的本机视图，同事看不到。
-
-注意事项：
-
-- `git clean -fdX` 会把这些被忽略的目录连同 `.venv` 一起删掉，不要随手执行。
-- 换机器或重新 clone 后，模板文件与 `core.hooksPath` 都要重新放置。
-- 仓库已有受版本控制的 `AGENTS.md` / `.cursor/rules/` 时，无法用忽略覆盖已跟踪文件。做法是保留仓库版本不动，把本机治理协议另存为单独文件并让入口提示词指向它；或者与团队合并成一份（那就会进仓库）。
-- 这种模式下 CI 看不到任何治理检查，只有你本机的 pre-commit 生效。
-
-## 自动化边界与总入口
-
-把 `.agent/prompts/00-orchestrate.md` 当作一次会话的入口提示词（或做成所用工具的自定义命令 / Skill），即可从一句业务需求走到可提交状态，中途只需三次确认。
-
-| 环节 | 能否自动 | 由谁执行 |
-|---|---|---|
-| 只读勘察、填写计划 | 可自动 | Agent |
-| 审批计划 | 必须人工 | 用户本人在终端确认 |
-| 按范围实施 | 可自动 | Agent |
-| 生成图表、校验、跑测试 | 可自动 | Agent |
-| 提交 | 可自动，建议人工确认一次 | Agent 执行，Git Hook 复核 |
-| 归档 | 必须人工 | 用户本人 |
-
-不同工具的强制力不一样：只有 Claude Code 通过 `.claude/settings.json` 接了编辑期门禁（`approval_gate`）；Cursor 只有规则；Codex、WorkBuddy、DeepSeek 等工具一般只读取 `AGENTS.md`。在没有编辑期门禁的工具里，Agent 必须在每批改动后自行运行 `python -m tools.dev.plan_check --check-scope`，这是唯一的过程防线。跨所有工具都生效的硬门禁只有 `.githooks/pre-commit`。
-
-`approve_plan` 与 `archive_plan` 从标准输入读取确认词，因此**用管道同样能喂入**（例如 `echo 'APPROVE TASK-001' | python -m tools.dev.approve_plan`）。"只有用户能审批"目前依赖授权约定，不是技术强制；若要变成硬约束，可在脚本中校验 `sys.stdin.isatty()`。
+不同 Agent 统一读取协议，Claude Code 可在编辑期调用检查。其他工具每批运行范围检查。Git 钩子需在每个克隆启用。本地脚本不能认证操作者身份，分支保护和发布权限需由托管平台保证。
 
 ## 常用命令
 
@@ -357,9 +304,10 @@ sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 | `python -m tools.architecture.validate` | 检查模块定义、依赖约束和循环依赖 |
 | `python -m tools.dev.new_plan ...` | 创建新的待审批计划 |
 | `python -m tools.dev.approve_plan` | 由用户在终端确认计划 |
+| `python -m tools.dev.accept_changes` | 用户本人验收待提交版本 |
 | `python -m tools.dev.archive_plan` | 任务完成后由用户确认归档，并清空当前计划 |
 | `python -m tools.dev.plan_check` | 检查审批凭据有效性 |
-| `python -m tools.dev.plan_check --check-scope` | 检查当前 Git 暂存区是否超出批准范围 |
+| `python -m tools.dev.plan_check --check-scope` | 检查工作区与暂存区，追加 --staged 只查暂存 |
 | `python -m tools.dev.change_report` | 输出当前工作区变更报告 |
 | `python -m unittest discover -s tests -v` | 运行模板自测 |
 | `python -m tools.dev.doctor` | 体检：hooksPath、钩子版本、PyYAML、validate、生成物一致性 |

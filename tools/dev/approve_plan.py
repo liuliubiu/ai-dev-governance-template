@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from tools.dev.plan_utils import PLAN_PATH, APPROVAL_PATH, read_plan, plan_hash, check_approval
+from tools.dev.plan_utils import PLAN_PATH, APPROVAL_PATH, read_plan, plan_hash, plan_issue
 
 
 def main() -> int:
@@ -17,28 +17,14 @@ def main() -> int:
         print(exc, file=sys.stderr)
         return 1
     task_id = str(plan.get("task_id", ""))
-    if plan.get("status") != "pending_approval":
-        print("Plan status must be pending_approval before approval.", file=sys.stderr)
+    issue = plan_issue(plan, root)
+    if issue:
+        print(issue, file=sys.stderr)
         return 1
-    # Validate the plan's required fields and module IDs before asking for approval.
-    from tools.governance.config import load_config
-    config = load_config(root)
-    known = {str(item.get("id")) for item in config["modules"]}
-    modules = plan.get("approved_modules", [])
-    if not isinstance(modules, list) or not modules or any(str(item) not in known and str(item) != "*" for item in modules):
-        print("Plan must list valid approved_modules IDs.", file=sys.stderr)
-        return 1
-    summary = str(plan.get("summary", "")).strip()
-    if not summary or any(token in summary.lower() for token in ("todo", "describe the business", "replace this", "fill in")):
-        print("Complete the plan summary before approval.", file=sys.stderr)
-        return 1
-    criteria = plan.get("acceptance_criteria")
-    if not isinstance(criteria, list) or not criteria or any(any(token in str(item).lower() for token in ("replace this", "todo", "tbd")) for item in criteria):
-        print("Add concrete acceptance criteria before approval.", file=sys.stderr)
-        return 1
-    if not isinstance(plan.get("allowed_paths"), list) or not plan["allowed_paths"]:
-        print("Add allowed_paths before approval.", file=sys.stderr)
-        return 1
+    modules = plan.get("approved_modules") or ["no source edits"]
+    for key in ("expected_features", "expected_files", "downstream_impact", "manual_checks", "allowed_paths"):
+        if plan.get(key):
+            print(f"{key}: {plan[key]}")
     print(f"Task: {task_id}\nTitle: {plan.get('title', '')}\nModules: {', '.join(map(str, modules))}")
     print(f"Summary: {plan.get('summary', '')}")
     print("\nReview the full file before approving: " + str(PLAN_PATH))

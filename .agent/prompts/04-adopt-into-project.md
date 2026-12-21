@@ -1,53 +1,65 @@
-# 让 Agent 引入模板时的提示词
+# 接入已有项目
 
-把下面整段发给 Agent（填入尖括号里的参数后）。核心：**先 dry-run → 停下等确认 → 再执行 → 逐项校验 → 自动完成适配并就绪 → 停下等第一条业务需求**。
+将下列要求交给任意 Agent，并指明模板目录、目标目录及 shared 或 local 模式。
 
-```text
-你把 AI 开发治理模板引入当前项目，并把它适配到"可开工"状态。严格按阶段和步骤执行，每步先贴输出再继续。
+## 预演
 
-【参数】
-- 项目根：<本地绝对路径，例如 D:/work/my-app；要引入模板的业务项目根目录>
-- 模板目录：<本地的模板目录。手头没有时先执行：
-  git clone --depth 1 https://github.com/liuliubiu/ai-dev-governance-template.git <临时目录>
-  默认分支就是最新版；adopt.sh 已内置默认仓库与版本 tag，命令行不用再传仓库地址或版本号>
-- 模式：<shared（团队共享）| local（仅本机使用）>
+只读检查项目协议、Git 状态、源码与配置、原有钩子及待合并文件。用本地模板运行 `sh scripts/adopt.sh --target <目标> --mode <模式> --dry-run`。列出新增、冲突、原钩子保留方式、回滚办法与初步功能图。停下等用户确认接入。已有治理协议时先按原协议完成审批。
 
-【第一阶段：引入（只做到可回退）】
-全程遵守：
-- 不执行 git add / git commit / git push；不用 --force；不修改、不删除任何已存在的文件。
-- 遇到"冲突 / 失败"、非零退出或意外输出，立即停下，原样贴出并说明停在哪一步；不要猜测修复。
+## 安装
 
-1. 只读检查并汇报：git status --porcelain；git config --get core.hooksPath；ls AGENTS.md .githooks/pre-commit pyproject.toml requirements.txt architecture .agent tools tests scripts src。
-2. 运行预演并贴完整输出：sh <模板目录>/scripts/adopt.sh --target <项目根> --mode <模式> --dry-run
-3. 停止，等我回复"确认执行"。此时列出：将新增 N 个、冲突 X 个、跳过 Y 个、需要我决定的点。
-4. 我确认后，去掉 --dry-run 再执行一次。
-5. 逐项校验并贴结果：python -c "import yaml"；git config --get core.hooksPath；git status --short；python -m tools.architecture.validate；python -m unittest discover -s tests
-6. 第 5 步任一项失败，或 git status 出现预期外的文件：停止并回报，不继续。
-7. 第一阶段汇报：新增了什么 / 冲突和跳过了什么 / 还缺什么才能生效。
+确认后执行相同命令并去掉 `--dry-run`。不使用 `--force`，不改业务源码。冲突逐项合并，确认使用本版工具。脚本默认读取本地模板，显式传 `--ref` 才选相应远端版本。检查 Python 3.10+、Git 和 PyYAML。确认忽略 `.agent/plans/**/approval.json`、`architecture/diagrams/changes.html` 和 Python 缓存，保留原有忽略规则。没有业务基线的新仓库先由用户建立初始提交，再接入受管流程。
 
-【第二阶段：适配并就绪（第一阶段无阻塞后自动继续，不需要再等我确认）】
-8. 若 `python -c "import yaml"` 失败，执行 `python -m pip install "PyYAML>=6.0,<7.0"`；装不上就停下报告。
-9. 通读项目结构（源码目录、语言、现有测试），改下面两处配置；每改一处，先说明依据与改动摘要再写入：
-   - `architecture/project.yml`：`source_roots`、`code_extensions`、`ignore_dirs`；
-   - `architecture/modules.yml`：按真实模块登记 `id` / `path` / `parent` / `responsibility` / `allowed_dependencies`，删除示例 `core`、`feature_demo` 及对应的示例目录（仅当它们只是模板示例）。
-10. 循环执行直到通过：
-    - `python -m tools.architecture.validate` → 按报错补登记或修 `allowed_dependencies`（依据 `architecture/generated/dependency-report.json`，只登记设计上合理的依赖）；
-    - `python -m tools.architecture.generate` → 重建依赖报告与 Mermaid 图表（`architecture/diagrams/`、`architecture/generated/`）。
-    不得为了通过检查而篡改业务代码去绕过，也不得伪造依赖关系；遇到真实设计问题（循环依赖、不该有的依赖）就停下说明。
-11. 运行 `python -m tools.dev.doctor`，直到 5 项全部 `[ok]`。
-12. 若第一阶段报告过"冲突"且因此妨碍 validate / doctor 通过：停下汇报并等我决定，不要覆盖冲突文件。
+按协议为适配创建计划，纳入接入产生的路径与下述配置和生成物，等用户本人审批。先用 `--no-source` 规划治理文件，若需改受管源码则单独明确其归属及授权。不要复制模板的任务、凭据、历史记录、功能清单或生成图。不要误删原有同名源码。
 
-【收尾汇报（然后停下）】
-- 改了哪些 architecture 配置、依据是什么；
-- validate / generate / doctor 的最终结果；
-- 仍存在的风险或未覆盖的语言/动态依赖；
-- 最后写一句"可以开始接需求"，然后停下，等我的第一条业务需求；之后按 `.agent/prompts/00-orchestrate.md` 执行。
+## 盘点与建图
+
+1. 检查 README、用户操作与角色，追踪页面、命令、路由、定时任务、作业、外部接口、数据模型、迁移、配置、构建、测试和部署。库项目从公开接口和调用样例出发。给出自然语言的功能分组，避免仅按目录或技术层命名。
+2. 写 `architecture/project.yml` 和 `modules.yml` 的真实技术边界。静态导入是否合理要逐条审查，禁止照抄扫描结果放宽规则。
+3. 在 `architecture/features.yml` 逐项登记能证明的功能。使用相对路径和可唯一搜到的代码标记。跨目录和共享文件分别登记；同一文件多处实现时拆分代码段。清单示例如下，替换为目标项目真实证据。
+
+```yaml
+title: 订单系统
+inventory: [web, server, migrations, deploy, tests]
+features:
+  - id: order_export
+    group: 订单管理
+    name: 下载订单
+    purpose: 将选中的订单保存为表格。
+    parts:
+      - {id: download, role: 前端, file: web/orders.js, label: 点击下载, symbol: downloadOrders, anchor: 'function downloadOrders('}
+      - {id: export, role: 后端, file: server/orders.py, label: 生成表格, symbol: export_orders, anchor: 'def export_orders(', through: 'return export_file'}
+      - {id: verify, role: 测试, file: tests/test_export.py, label: 核对表格内容}
+links:
+  - {from: download, to: export, kind: 请求, evidence: 'GET /orders/export'}
+  - {from: verify, to: export, kind: 验证, evidence: 测试用例核对导出行数}
 ```
 
-## 使用说明
+4. `inventory` 列出实际存在的盘点文件和目录，避免包含生成物、私密目录、缓存和依赖安装目录。每个功能 ID 唯一，所有功能的部件 ID 全局唯一。`role` 按需要使用前端、后端、数据库、配置、部署、测试、命令行等。`symbol` 仅展示，`anchor` 是 UTF-8 源码中的唯一单行子串，`through` 为含末行的结束标记。省略末尾则只命中标记行，省略两个标记则仅定位文件。不要填密钥、环境变量值或真实用户数据。
+5. `links` 可以跨功能连接两个部件，写出调用、读写、部署、验证等方向与证据。未知关系单列为待核实，不能伪造。父子分组由 `group` 表达，技术依赖看扫描报告。
+建立关系时使用原有 `links`，每条只表达一种含义。保留发起者、具体动作、作用对象和判断依据。先调查实际执行入口、谁能单独使用、何时结束或重试，再登记顺序。一个命令调用另一个程序时不得把它概括为两个完整功能的先后顺序。
 
-- **模板目录**：必须是本地可访问的目录（`adopt.sh` 要用）。没有就先 `git clone --depth 1 https://github.com/liuliubiu/ai-dev-governance-template.git <临时目录>`（默认分支即最新版）；`adopt.sh` 默认的 `--repo` / `--ref` 已指向官方仓库与发布 tag，不用填。
-- 两阶段之间只有一个停点（第 3 步“确认执行”）；第二阶段自动完成配置、建图与体检，但**不改业务代码**。
-- `adopt.sh` 自身是事务式的：预检不通过不写任何文件，执行中途失败按清单回滚。
-- 提示词不能替代权限约束：有 shell 权限的 Agent 理论上仍可加 `--force`。要更稳，由你本人核对 dry-run 输出。
-- `--mode local` 不会改动已跟踪的 `AGENTS.md`，本机使用时在会话开头让 Agent 先读 `.agent/PROTOCOL.md` 即可。
+| kind | from 和 to 如何填写 |
+|---|---|
+| 下一步、通过、可选 | 前一步指向后一步。通过需条件成立，可选可以跳过。在 evidence 写清条件。 |
+| 分支、并行、汇合 | 分支按条件选择，并行允许同时开始，汇合等待各条指定路径。并排、文件顺序、无连线都不表示并行或独立。 |
+| 退回 | 从未满足条件的步骤指向需要重做的步骤，在 evidence 写明原因。 |
+| 调用、请求、读取、写入 | 发起动作的部件指向执行中的程序、服务或具体数据。读和写均指向数据。 |
+| 安装、部署、启动、检查、验证、测试 | 操作或测试程序指向其作用对象。只在有证据时列出服务、配置和环境。 |
+
+只有前面三行表示流程。对原有示例可另外登记 `{from: download, to: export, kind: 下一步, evidence: 用户选好订单并确认下载后生成表格}`。这条线解释执行先后，原有请求线解释调用。跨功能的前进步骤生成主流程。测试与部署用独立视图。若顺序未知，只登记已证实的依赖，不允许根据导入关系自动补顺序。用 purpose 说明入口、前提和能否独立使用。检查“调用”时必须明确由哪个命令在什么条件下调用，不要把所有路径都说成必经。
+
+6. 为“项目架构”核对技术证据。查依赖清单、实际入口、测试命令、迁移、部署和维护脚本，把组件登记到使用它的功能下。用简短的 `label` 标明技术名、已确认的版本和用途。按下表选 `role`。重要组件排在同类前面，首页摘要最多展示两项，详情列出全部。自定义职责和配置文件仍在功能图可查。
+
+| 架构分区 | 可选职责 |
+|---|---|
+| 界面与交互 | 前端、界面、客户端 |
+| 开发与运行 | 运行时、框架、开发、后端、服务 |
+| 数据库与存储 | 数据库、存储、缓存 |
+| 测试与验证 | 测试、验证 |
+| 部署与接入 | 部署、构建、发布 |
+| 维护与运维 | 维护、运维、监控 |
+
+架构图只汇总两个不同分区间已登记的非流程关系。每条跨功能技术线也会影响功能图和间接影响提示，应回查实际使用双方。只在生成时扫描可写 `kind: 生成时扫描`，并在 `evidence` 解释普通浏览不会扫描。环境清单、支持的语言、项目目录都不足以证明某项技术正在使用。缺证保留“待盘点”，禁止把预期上线方案画成当前部署事实。
+
+7. 执行生成、校验、一致性检查、范围检查、真实项目测试与 `python -m tools.dev.doctor`。检查 `architecture/diagrams/features.html`，从总图抽查至少一项操作到实际文件与测试，切换到项目架构核对技术名、连线方向和未覆盖项。核对基线文件清单，请用户试用、验收，按授权提交。local 模式没有受管文件需要提交时只汇报本地结果。不要对远端或服务器执行操作。

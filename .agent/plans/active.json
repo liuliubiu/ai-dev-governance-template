@@ -1,12 +1,83 @@
 {
-  "task_id": "NO-ACTIVE-TASK",
-  "title": "No active task",
-  "status": "idle",
-  "summary": "Create a plan with tools.dev.new_plan before an L2/L3 development task.",
-  "approved_modules": [],
-  "allowed_paths": [],
-  "risks": [],
-  "acceptance_criteria": [],
-  "non_goals": [],
-  "created_at": null
+  "task_id": "GOV-001",
+  "title": "按功能读图、核对修改影响与人工验收",
+  "status": "pending_approval",
+  "summary": "让项目负责人从功能总图进入具体操作、实现和测试，改前看预计影响，改后对照实际差异并亲自验收，明确授权后才提交或推送。",
+  "approved_modules": [
+    "*"
+  ],
+  "allowed_paths": [
+    ".agent/plans/**",
+    ".agent/PROTOCOL.md",
+    ".agent/prompts/**",
+    "AGENTS.md",
+    "README.md",
+    "architecture/**",
+    "tools/governance/config.py",
+    "tools/governance/graph.py",
+    "tools/governance/features.py",
+    "tools/architecture/generate.py",
+    "tools/architecture/validate.py",
+    "tools/dev/new_plan.py",
+    "tools/dev/plan_utils.py",
+    "tools/dev/approve_plan.py",
+    "tools/dev/plan_check.py",
+    "tools/dev/approval_gate.py",
+    "tools/dev/change_report.py",
+    "tools/dev/pre_commit.py",
+    "tools/dev/accept_changes.py",
+    "tools/dev/archive_plan.py",
+    "tools/dev/doctor.py",
+    "scripts/adopt.sh",
+    ".githooks/pre-commit",
+    ".gitignore",
+    "tests/**"
+  ],
+  "risks": [
+    "共享文件及动态调用可能误判，标明证据和不确定性。图中不复制密钥或配置值。",
+    "本地钩子不能保证审批人身份或阻止主动绕过。防止验收凭据入库、旧计划及归档流程被误拦。"
+  ],
+  "acceptance_criteria": [
+    "离线总图能展开到具体文件和代码位置，跨目录、共享文件、无界面及旧配置均有测试。",
+    "临时 Git 仓库验证新文件、中文路径、删除、重命名、共享文件和配置越界，报告区分实际改动和推测影响。",
+    "未验收或内容变化时拒绝受管提交，验收匹配时通过，覆盖归档和旧项目升级。",
+    "运行架构校验、生成一致性、范围检查、unittest 和离线页面操作检查，复核 git diff，列出偏差和未验证项。"
+  ],
+  "non_goals": [
+    "不修改 ATbdx、src 示例源码或用户审批凭据。仅在隔离测试中模拟凭据。",
+    "不承诺自动理解所有语言，不接真实服务器，不执行提交、推送、部署或变更远端权限。"
+  ],
+  "expected_dependency_changes": [
+    "不新增第三方库或在线服务，复用 Python、PyYAML、Git。"
+  ],
+  "expected_interface_changes": [
+    "新增可选功能清单、生成视图、计划与报告字段、验收命令及本地提交检查。保留既有 CLI 与旧模块配置，说明旧计划和钩子升级步骤。"
+  ],
+  "created_at": "2026-12-21T06:03:12.514169+00:00",
+  "level": "L3",
+  "module_scope": "当前只有 core 和 feature_demo 两个示例 ID，治理工具未登记。旧审批器使用 * 占位，仅限下列治理路径，禁止改 src 和外部项目。给新版本增加无业务源码改动的明确表示。",
+  "direct_impact": [
+    "功能登记与生成校验",
+    "计划、范围核对、报告",
+    "人工验收和提交检查",
+    "接入脚本、协议、提示词与测试"
+  ],
+  "downstream_impact": [
+    "已有项目升级、不同 Agent 的入口和本地 Git 钩子、CI 校验者。无业务接口、数据库迁移或外部服务变更。"
+  ],
+  "steps": [
+    "保留 modules.yml 的技术归属及依赖约束。新增可选 architecture/features.yml 与 ADR。接入时由 Agent 从用户操作、入口、接口、数据、配置、测试、部署脚本取证，列出待确认项。功能可跨目录，文件可共享，记录角色、文件、函数/路由/配置键、作用及关系证据。区分包含、调用、读写、验证、部署和静态导入。",
+    "生成可直接离线打开的中文 HTML 总览和可展开详情、Mermaid 功能图及机器可读索引。保留原有三图。用模板自身真实流程示范，支持无界面项目，显示未归类和证据不足处。校验引用、路径和生成物。",
+    "计划增加预期功能、文件、间接影响和手测步骤。统一 Git 差异读取，覆盖暂存、未暂存、未跟踪、删除和重命名，纳入配置、测试和部署。按变更位置与登记信息核对，分别列出如期、未动、意外、待确认和可能波及的功能，输出证据、测试结果与验收清单。越界停止。",
+    "统一协议与接入提示词。计划审批只授权开发。展示报告后等待用户试用，无界面则提供可复现样例。新增用户验收命令，绑定计划、基线和待提交内容，提交钩子复核，变更后重新验收。提交与推送授权分别说明，可一次明确两项及目标。部署独立审批，仅写受保护环境、最小权限、健康检查与回滚指南。"
+  ],
+  "migration": "旧项目可先沿用原图，补登记后启用功能视图。按文档在独立分支升级，先跑自检与模拟验收，保留自定义钩子。",
+  "rollback": "回退本次模板变更并恢复原钩子和配置，从原台账重新生成产物，保留用户原有记录。",
+  "checks": [
+    "python -m tools.architecture.generate",
+    "python -m tools.architecture.validate",
+    "python -m tools.architecture.generate --check",
+    "python -m tools.dev.plan_check --check-scope",
+    "python -m unittest discover -s tests -v"
+  ]
 }

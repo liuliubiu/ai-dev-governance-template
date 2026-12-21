@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>项目地图</title>
+<style>:root{color-scheme:dark;--bg:#0d1117;--panel:#141920;--border:#2a323d;--text:#e9eff6;--mute:#9ba9bc;--focus:#82d8ff;--flow:#9ce3ff;--retry:#f4bd80;--use:#c2b5fa;--support:#83d8c2}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--text);background:var(--bg);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit;background:none;border:0;min-width:0}
+button,summary,select{cursor:pointer}
+button,.brand,.actions,nav,.bar,header,.search,.filters,#crumb,#modes,.zoom,.node-top,.node-bottom,footer,#legend,#legend span{display:flex;align-items:center;gap:8px}
+button{border-radius:6px;justify-content:center;padding:7px 10px;white-space:nowrap;color:#b6c2d0}
+button:hover,button:focus-visible,summary:hover{color:white;background:#27303c}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+svg.icon{width:17px;height:17px;display:block;flex:none}
+header{background:var(--panel);border-bottom:1px solid var(--border);height:62px;padding:0 16px;display:grid;grid-template-columns:1fr auto 1fr}
+.brand{min-width:0;font-size:16px;gap:11px}.brand strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.brand span{color:var(--focus)}.brand span svg{width:25px;height:25px}
+nav,#modes{border:1px solid var(--border);border-radius:8px;background:#0e131a;padding:3px;gap:3px}
+nav button{padding:6px 18px}
+button[aria-pressed=true]{background:#263949;color:#b5e7ff;box-shadow:inset 0 0 0 1px #375366}
+.actions{justify-content:flex-end;gap:3px}.actions button{font-size:13px}
+#report{color:var(--focus)}
+#workspace{height:calc(100dvh - 62px);display:flex}
+#side{width:226px;flex:none;background:#12171e;padding:18px 13px 10px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:10px;z-index:6}
+.search{border:1px solid #323b48;background:#0d1218;border-radius:7px;padding:7px 9px;color:var(--mute)}
+input{width:100%;outline:0!important;color:#e5edf5;font-size:13px}
+.search:focus-within{border-color:var(--focus)}
+kbd{border:1px solid #3d4753;font:11px monospace;border-radius:4px;padding:1px 4px}
+.filters{font-size:12px;justify-content:space-between;color:var(--mute)}
+select{max-width:100%;padding:3px 4px}option{background:var(--panel)}
+#outline{overflow:auto;flex:1;scrollbar-width:thin}
+summary{list-style:none;font-size:12px;color:var(--mute);padding:9px 5px;border-radius:5px}
+summary:before{content:"›";display:inline-block;width:16px;text-align:center;transform:rotate(0);margin-right:4px}
+details[open]>summary:before{transform:rotate(90deg)}
+#outline details{margin:8px 0}
+#outline button,#missing{font-size:13px;width:100%;justify-content:flex-start;text-align:left;padding:9px 7px;white-space:normal;overflow-wrap:anywhere}
+#outline details button{padding-left:24px}
+#outline .icon{color:var(--accent,var(--mute));width:15px;height:15px}
+#missing{border-top:1px solid var(--border);border-radius:0;color:var(--mute)}
+main{position:relative;min-width:0;flex:1;overflow:hidden}
+.bar,footer{background:#131820;justify-content:space-between;padding:0 18px;height:49px;border-bottom:1px solid var(--border)}
+#crumb{color:#aab9ca;font-size:13px;overflow:hidden}
+#crumb b{color:var(--text);text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#crumb button{padding:4px}
+#modes button{padding:3px 12px;font-size:12px}
+footer{height:29px;border-top:1px solid var(--border);border-bottom:0;position:absolute;inset:auto 0 0;font-size:12px;color:#91a1b5}
+#canvas{position:absolute;inset:49px 0 29px;overflow:hidden;background-color:#0d1117;background-image:radial-gradient(#27303c 0.85px,transparent 1px);background-size:21px 21px;cursor:grab;touch-action:none;user-select:none;outline:none}
+#canvas.drag{cursor:grabbing}#scene{position:absolute;transform-origin:0 0;will-change:transform}
+#wires,#nodes{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.node{position:absolute;pointer-events:auto;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;padding:0;border:1.4px solid color-mix(in srgb,var(--accent) 52%,#28323e);background:#1a212c;border-radius:10px;text-align:left;white-space:normal;gap:0;box-shadow:0 7px 17px #0004;overflow:hidden;color:var(--text)}
+.node:hover,.node.lit{background:#222d3a;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
+.node-top{height:47px;padding:0 13px;background:color-mix(in srgb,var(--accent) 8%,#19212b);border-bottom:1px solid #374150;flex:none}
+.node-top .icon{color:var(--accent);width:19px;height:19px}
+.node-top strong{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-top small{margin-left:auto;font:12px Consolas,monospace;color:var(--accent)}
+.node-copy{font-size:14px;line-height:21px;margin:7px 14px;color:#c9d3e0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.node-bottom{padding:6px 13px 10px;color:#a6b6c9;font-size:12px;justify-content:space-between}
+.node-bottom span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node-bottom .go{color:var(--accent);max-width:78%}
+.node.changed .node-top:after{content:"";width:7px;height:7px;border-radius:50%;background:var(--retry)}
+.node.sub .node-top strong{font-size:15px}
+.node.dim,.wire.dim{opacity:.58}
+.wire path{fill:none;stroke:var(--ink);stroke-width:1.8}
+.wire path.track{stroke:transparent;stroke-width:17;pointer-events:stroke;cursor:pointer}
+.wire path.use,.wire path.support{stroke-dasharray:7 5}
+.wire path.retry{stroke-dasharray:3 5}
+.wire text{fill:var(--ink);font-size:13px;text-anchor:middle;dominant-baseline:central;pointer-events:auto;cursor:pointer}
+.wire rect{fill:#111923;stroke:color-mix(in srgb,var(--ink) 34%,#171d24);pointer-events:auto;cursor:pointer}
+.wire.lit path:not(.track){stroke-width:3}
+.wire.lit rect{stroke:var(--ink)}
+#legend{position:absolute;bottom:46px;left:19px;gap:16px;pointer-events:none;color:#b2c0d1;font-size:12px}
+#legend i{width:25px;border-top:2px solid var(--ink);position:relative}
+#legend i:after{content:"";position:absolute;right:-2px;top:-4px;border-left:6px solid var(--ink);border-top:3px solid transparent;border-bottom:3px solid transparent}
+#legend i.dashed{border-top-style:dashed}
+.zoom{position:absolute;bottom:42px;padding:4px;gap:1px;border-radius:9px;border:1px solid #354150;background:#171e27;box-shadow:0 4px 14px #0003}
+.zoom{right:18px}.zoom button{padding:6px 8px}.zoom i{height:18px;border-left:1px solid var(--border)}
+#percent{width:60px;font-size:13px;font-variant-numeric:tabular-nums}
+#empty{position:absolute;top:42%;left:10%;width:80%;text-align:center;color:var(--mute)}
+#tip{position:absolute;max-width:min(365px,90%);font-size:13px;line-height:1.7;border:1px solid #465262;border-radius:7px;padding:9px 13px;background:#19222e;box-shadow:0 4px 16px #0006;pointer-events:none;white-space:pre-line}
+#inspector{position:absolute;inset:49px 0 29px auto;width:min(390px,100%);background:#151b24;border-left:1px solid #354151;box-shadow:-12px 0 40px #05070b50;overflow:auto;z-index:4}
+#inspector.left{left:0;right:auto;border-left:none;border-right:1px solid #354151}
+#inspector.wide{width:min(680px,100%)}
+#close{position:sticky;float:right;right:10px;top:12px;background:#232e3c;z-index:2}
+#details{padding:24px 21px 42px;overflow-wrap:anywhere}
+h2{font-size:19px;line-height:1.4;margin:0 36px 12px 0}h3{font-size:14px;color:#bed2e7;border-top:1px solid var(--border);padding-top:16px;margin:20px 0 10px}
+p{color:#bac9da;font-size:14px;margin:8px 0}
+#details button{max-width:100%;white-space:normal;justify-content:flex-start;text-align:left;padding:7px 8px;color:#b2def9}
+#details .primary{background:#25445a;color:#d6f1ff;margin-top:14px}
+#details summary{color:#e2ecfa;font-size:14px}
+#details small{color:#9daec2}
+code,pre{font:13px/1.7 Consolas,"Microsoft Yahei",monospace;color:#a8d7f7;white-space:pre-wrap;overflow-wrap:anywhere;display:block;padding:8px 0}
+#details .hint{color:var(--retry)}.line{padding:9px 0;border-bottom:1px solid #27303b}
+@media(max-width:1000px){#side{width:195px}nav button{padding:5px 10px}#help{font-size:0;gap:0}.actions button{padding:7px}#legend{gap:8px;bottom:53px}#legend i{width:16px}}
+@media(max-width:780px){
+ header{height:54px;padding:0 8px;gap:4px}.brand{gap:3px}.brand strong{display:none}.actions #report{font-size:0;gap:0}
+ #workspace{height:calc(100dvh - 54px)}#side{position:absolute;top:54px;bottom:0;width:238px;box-shadow:12px 0 24px #0005}
+ .bar,footer{padding:0 10px}footer span+span{display:none}#legend{bottom:93px;left:12px;gap:14px}
+ .zoom{right:12px}#modes{flex:none}#modes button{padding:3px 6px}#crumb button{flex:none}
+}
+@media(max-width:500px){.brand span,nav svg.icon,#full,#crumb button svg.icon{display:none}nav button{padding:5px 10px}#legend{font-size:11px;gap:9px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><button id="menu" title="显示或收起目录" aria-label="切换目录" data-icon="panel"></button><span data-icon="logo"></span><strong id="name"></strong></div>
+ <nav aria-label="地图类型"><button id="features" data-icon="tree">功能地图</button><button id="architecture" data-icon="layers">项目架构</button></nav>
+ <div class="actions"><button id="report" hidden data-icon="file">变更报告</button><button id="help" data-icon="help" title="读图说明">读图说明</button><button id="full" data-icon="full" aria-label="全屏" title="全屏"></button></div>
+</header>
+<div id="workspace">
+ <aside id="side">
+  <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="查功能、技术或文件" aria-label="搜索"><kbd>/</kbd></label>
+  <div class="filters"><select id="role" aria-label="按职责筛选"><option value="">全部职责</option></select><button hidden id="changed">仅改动</button></div>
+  <div id="outline"></div>
+  <button id="missing" data-icon="folder"></button>
+ </aside>
+ <main>
+  <div class="bar"><div id="crumb"></div><div id="modes"></div></div>
+  <div id="canvas" tabindex="0" aria-label="关系图画布，滚轮缩放，拖动平移">
+   <div id="scene"><svg id="wires" xmlns="http://www.w3.org/2000/svg"></svg><div id="nodes"></div></div>
+   <div id="empty" hidden></div>
+   <div id="tip" hidden></div>
+  </div>
+  <div id="legend"></div>
+  <div class="zoom">
+   <button id="minus" data-icon="minus" title="缩小" aria-label="缩小"></button>
+   <button id="percent" title="还原至 100%">100%</button>
+   <button id="plus" data-icon="plus" title="放大" aria-label="放大"></button>
+   <i></i><button id="fit" data-icon="fit" title="适应画布（F）" aria-label="适应画布"></button>
+  </div>
+  <section id="inspector" hidden aria-label="详细信息"><button id="close" data-icon="close" aria-label="关闭详情"></button><div id="details"></div></section>
+  <footer><span id="stats"></span><span>滚轮缩放　·　拖动画布　·　点选查看详情</span></footer>
+ </main>
+</div>
+<script>
+'use strict';
+const data = {"project": "AI 开发治理模板", "features": [{"id": "explore", "group": "随时查阅", "name": "浏览项目功能", "purpose": "离线查看功能和代码位置。更新地图时才需要重新生成。", "parts": [{"id": "catalog", "role": "程序", "file": "tools/governance/features.py", "label": "定位功能对应的代码", "symbol": "catalog", "module": null, "lines": [57, 121]}, {"id": "output", "role": "文件", "file": "tools/architecture/generate.py", "label": "写出离线网页", "symbol": "features.html", "module": null, "lines": [50, 50]}, {"id": "ui_stack", "role": "前端", "file": "architecture/views/map.html", "label": "HTML · CSS · JavaScript", "symbol": "离线单页", "module": null, "lines": null}, {"id": "layout", "role": "前端", "file": "architecture/views/layout.js", "label": "SVG 矢量连线", "symbol": "wirePlan", "module": null, "lines": [80, 80]}, {"id": "theme", "role": "配置", "file": "architecture/views/map.css", "label": "画布样式与关系配色", "module": null, "lines": null}, {"id": "page", "role": "前端", "file": "architecture/views/map.js", "label": "打开本地网页并查看功能", "symbol": "draw", "module": null, "lines": [237, 259]}, {"id": "yaml", "role": "开发", "file": "requirements.txt", "label": "PyYAML 6.x", "module": null, "lines": [1, 1]}, {"id": "build", "role": "开发", "file": "pyproject.toml", "label": "setuptools", "module": null, "lines": [3, 3]}, {"id": "renderer", "role": "开发", "file": "tools/governance/features.py", "label": "生成离线地图", "module": null, "lines": [234, 244]}, {"id": "metadata", "role": "存储", "file": "tools/governance/config.py", "label": "YAML 项目台账", "module": null, "lines": [12, 16]}, {"id": "model", "role": "开发", "file": "tools/governance/features.py", "label": "按职责汇总项目架构", "module": null, "lines": [183, 196]}, {"id": "generate", "role": "命令行", "file": "tools/architecture/generate.py", "label": "运行地图生成命令", "symbol": "expected_outputs", "module": null, "lines": [12, 21]}, {"id": "test_runner", "role": "测试", "file": "tests/test_features.py", "label": "Python unittest · 临时 Git 仓库", "module": null, "lines": [7, 80]}, {"id": "map_test", "role": "测试", "file": "tests/test_features.py", "label": "检查旧项目兼容性", "module": null, "lines": [92, 92]}]}, {"id": "inspect", "group": "随时查阅", "name": "检查技术依赖", "purpose": "可以单独检查代码引用，提交前也会检查。", "parts": [{"id": "scan_cmd", "role": "命令行", "file": "tools/architecture/scan.py", "label": "导出扫描结果", "module": null, "lines": null}, {"id": "config", "role": "配置", "file": "tools/governance/config.py", "label": "读取项目与模块台账", "module": null, "lines": null}, {"id": "scan", "role": "程序", "file": "tools/governance/scanner.py", "label": "查找代码引用", "module": null, "lines": [204, 204]}, {"id": "run_check", "role": "命令行", "file": "tools/architecture/validate.py", "label": "启动架构校验", "module": null, "lines": [125, 125]}, {"id": "result", "role": "命令行", "file": "tools/architecture/validate.py", "label": "显示违规项或通过结果", "module": null, "lines": [132, 144]}, {"id": "validate", "role": "命令行", "file": "tools/architecture/validate.py", "label": "对照规则检查引用", "module": null, "lines": [38, 122]}, {"id": "rules", "role": "配置", "file": "architecture/constraints.yml", "label": "模块引用规则", "symbol": "enforce_allowed_dependencies", "module": null, "lines": [2, 2]}, {"id": "graphs", "role": "程序", "file": "tools/governance/graph.py", "label": "绘制技术依赖图", "module": null, "lines": null}, {"id": "module_tests", "role": "测试", "file": "tests/test_governance.py", "label": "验证依赖违规能被发现", "module": null, "lines": [43, 43]}]}, {"id": "plan", "group": "每次开发", "name": "规划并批准修改", "purpose": "AI 提出方案，你批准后才可动手。计划改动需重审。", "parts": [{"id": "start", "role": "流程", "file": ".agent/prompts/00-orchestrate.md", "label": "串联开发步骤", "module": null, "lines": null}, {"id": "investigate", "role": "AI", "file": ".agent/prompts/01-discover-and-plan.md", "label": "调查影响范围", "module": null, "lines": null}, {"id": "create", "role": "AI", "file": "tools/dev/new_plan.py", "label": "创建计划草稿", "module": null, "lines": null}, {"id": "refine", "role": "AI", "file": ".agent/prompts/01-discover-and-plan.md", "label": "补齐影响范围并展示计划", "module": null, "lines": [7, 7]}, {"id": "local_data", "role": "存储", "file": "tools/dev/plan_utils.py", "label": "本地 JSON · 无数据库服务", "module": null, "lines": [15, 25]}, {"id": "plan_file", "role": "文件", "file": "tools/dev/plan_utils.py", "label": "计划文件 active.json", "module": null, "lines": [11, 11]}, {"id": "approve", "role": "用户", "file": "tools/dev/approve_plan.py", "label": "审阅并决定是否批准", "module": null, "lines": [15, 37]}, {"id": "receipt", "role": "程序", "file": "tools/dev/approve_plan.py", "label": "保存本次批准的凭据", "module": null, "lines": [41, 49]}, {"id": "receipt_file", "role": "文件", "file": "tools/dev/plan_utils.py", "label": "审批凭据 approval.json", "module": null, "lines": [12, 12]}, {"id": "proof", "role": "程序", "file": "tools/dev/plan_utils.py", "label": "核对计划与审批凭据", "symbol": "check_approval", "module": null, "lines": [42, 60]}, {"id": "edit", "role": "工具", "file": "tools/dev/approval_gate.py", "label": "编辑前检查范围", "module": null, "lines": null}]}, {"id": "review", "group": "每次开发", "name": "实施并核对修改", "purpose": "AI 在批准范围内修改，列出实际改动和需要你试用的地方。", "parts": [{"id": "implement", "role": "AI", "file": ".agent/prompts/02-implement-approved-plan.md", "label": "按批准范围修改", "module": null, "lines": null}, {"id": "check_list", "role": "流程", "file": ".agent/prompts/03-verify-and-report.md", "label": "更新地图并运行检查和测试", "module": null, "lines": null}, {"id": "scope", "role": "命令行", "file": "tools/dev/plan_check.py", "label": "检查是否越界", "symbol": "check_scope", "module": null, "lines": [63, 91]}, {"id": "compare", "role": "程序", "file": "tools/dev/change_report.py", "label": "对照修改前后的代码位置", "symbol": "analyze", "module": null, "lines": [31, 80]}, {"id": "report", "role": "命令行", "file": "tools/dev/change_report.py", "label": "输出影响报告和验收清单", "symbol": "summarize", "module": null, "lines": [83, 148]}, {"id": "report_test", "role": "测试", "file": "tests/test_features.py", "label": "检查共享文件与删除", "module": null, "lines": [191, 191]}]}, {"id": "delivery", "group": "每次开发", "name": "验收与提交检查", "purpose": "你试用后决定能否提交。推送与上线另需授权。", "parts": [{"id": "trial", "role": "用户", "file": ".agent/prompts/03-verify-and-report.md", "label": "对照报告亲自试用", "module": null, "lines": [7, 7]}, {"id": "accept", "role": "用户", "file": "tools/dev/accept_changes.py", "label": "记录用户验收", "module": null, "lines": [48, 70]}, {"id": "verify", "role": "程序", "file": "tools/dev/accept_changes.py", "label": "比对验收时的版本", "module": null, "lines": [39, 45]}, {"id": "commit", "role": "程序", "file": "tools/dev/pre_commit.py", "label": "提交前复查", "module": null, "lines": null}, {"id": "suite", "role": "测试", "file": "tools/dev/pre_commit.py", "label": "Python unittest", "module": null, "lines": [31, 31]}, {"id": "gate_test", "role": "测试", "file": "tests/test_features.py", "label": "测试失效与归档", "module": null, "lines": [210, 210]}, {"id": "submit", "role": "AI", "file": ".agent/prompts/00-orchestrate.md", "label": "按授权提交", "module": null, "lines": [9, 9]}, {"id": "history", "role": "维护", "file": "tools/dev/archive_plan.py", "label": "任务归档与记录保留", "module": null, "lines": [36, 36]}, {"id": "archived_data", "role": "存储", "file": "tools/dev/archive_plan.py", "label": "历史计划 JSON", "module": null, "lines": [41, 41]}, {"id": "archive", "role": "命令行", "file": "tools/dev/archive_plan.py", "label": "归档已结束的任务", "module": null, "lines": null}]}, {"id": "install", "group": "首次接入与维护", "name": "接入已有项目", "purpose": "安装模板并建立首张地图。已接入的项目可单独体检。", "parts": [{"id": "onboard", "role": "AI", "file": ".agent/prompts/04-adopt-into-project.md", "label": "检查原项目并预演", "module": null, "lines": null}, {"id": "runtime", "role": "运行时", "file": "pyproject.toml", "label": "Python 3.10+", "module": null, "lines": [9, 9]}, {"id": "local_install", "role": "部署", "file": "scripts/install.ps1", "label": "本机安装 · 无生产发布", "module": null, "lines": [21, 23]}, {"id": "hook", "role": "部署", "file": ".githooks/pre-commit", "label": "Git Hooks 提交检查", "module": null, "lines": [25, 25]}, {"id": "upkeep", "role": "维护", "file": "tools/dev/doctor.py", "label": "doctor 安装体检", "module": null, "lines": [72, 72]}, {"id": "setup_win", "role": "部署", "file": "scripts/install.ps1", "label": "安装 Windows 开发环境", "module": null, "lines": null}, {"id": "setup_unix", "role": "部署", "file": "scripts/install.sh", "label": "安装 Unix 开发环境", "module": null, "lines": null}, {"id": "hook_win", "role": "部署", "file": "scripts/enable-git-hooks.ps1", "label": "在 Windows 启用提交检查", "module": null, "lines": null}, {"id": "hook_unix", "role": "部署", "file": "scripts/enable-git-hooks.sh", "label": "在 Unix 启用提交检查", "module": null, "lines": null}, {"id": "adopt", "role": "部署", "file": "scripts/adopt.sh", "label": "经确认后安装模板", "module": null, "lines": null}, {"id": "adapt", "role": "AI", "file": ".agent/prompts/04-adopt-into-project.md", "label": "盘点真实功能并生成地图", "module": null, "lines": [15, 15]}, {"id": "doctor", "role": "命令行", "file": "tools/dev/doctor.py", "label": "检查安装状态", "module": null, "lines": null}]}], "links": [{"from": "investigate", "to": "create", "kind": "下一步", "evidence": "调查结束后创建待审批的计划文件，已有活动任务时先核对状态。"}, {"from": "create", "to": "refine", "kind": "下一步", "evidence": "填入功能、预计改动文件、风险和验收方法。"}, {"from": "refine", "to": "approve", "kind": "下一步", "evidence": "你审阅后决定是否批准。未批准时 AI 必须等待。"}, {"from": "approve", "to": "receipt", "kind": "通过", "evidence": "你在终端确认后，程序才写入批准记录。"}, {"from": "approve", "to": "refine", "kind": "退回", "evidence": "要求改方案"}, {"from": "receipt", "to": "proof", "kind": "下一步", "evidence": "准备动手前重新检查任务编号和计划内容。"}, {"from": "proof", "to": "approve", "kind": "退回", "evidence": "审批失效"}, {"from": "proof", "to": "implement", "kind": "通过", "evidence": "审批有效"}, {"from": "implement", "to": "scope", "kind": "下一步", "evidence": "每完成一批编辑立即检查。"}, {"from": "scope", "to": "refine", "kind": "退回", "evidence": "超出范围"}, {"from": "scope", "to": "check_list", "kind": "通过", "evidence": "确认本批改动在范围内。"}, {"from": "check_list", "to": "implement", "kind": "退回", "evidence": "测试未通过"}, {"from": "check_list", "to": "report", "kind": "下一步", "evidence": "汇总实际观察到的结果，包括失败和跳过项。"}, {"from": "report", "to": "trial", "kind": "下一步", "evidence": "交付试用"}, {"from": "trial", "to": "implement", "kind": "退回", "evidence": "体验不满意且仍在原范围时"}, {"from": "trial", "to": "accept", "kind": "通过", "evidence": "确认修改效果，检查暂存内容，由你在终端验收。"}, {"from": "accept", "to": "commit", "kind": "下一步", "evidence": "验收只允许提交这份内容。"}, {"from": "commit", "to": "verify", "kind": "通过", "evidence": "架构、测试和范围检查通过后核对受管提交。"}, {"from": "verify", "to": "trial", "kind": "退回", "evidence": "版本变化"}, {"from": "verify", "to": "submit", "kind": "通过", "evidence": "基线、计划和暂存内容均与验收记录相符。"}, {"from": "submit", "to": "archive", "kind": "下一步", "evidence": "确认任务已提交后由你归档。推送需要明确指定目标。"}, {"from": "onboard", "to": "adopt", "kind": "通过", "evidence": "审查冲突和备份方案，用户同意后再安装。"}, {"from": "adopt", "to": "adapt", "kind": "下一步", "evidence": "按项目协议审批适配计划后再登记功能。"}, {"from": "adapt", "to": "doctor", "kind": "下一步", "evidence": "运行体检，发现问题时按提示处理。"}, {"from": "generate", "to": "output", "kind": "下一步", "evidence": "读取功能清单和源码并输出 HTML。"}, {"from": "output", "to": "page", "kind": "可选", "evidence": "已有网页可直接打开，反复浏览不必重新生成。"}, {"from": "run_check", "to": "scan", "kind": "下一步", "evidence": "按项目配置扫描静态引用。"}, {"from": "scan", "to": "validate", "kind": "下一步", "evidence": "将扫描到的引用与规则进行比较。"}, {"from": "validate", "to": "result", "kind": "下一步", "evidence": "报告结果，不会自动放宽规则。"}, {"from": "renderer", "to": "ui_stack", "kind": "生成", "evidence": "Python 把 HTML、CSS、脚本和图数据合并到离线页面。"}, {"from": "yaml", "to": "metadata", "kind": "读取", "evidence": "PyYAML 读取声明的项目配置。"}, {"from": "hook", "to": "suite", "kind": "触发检查", "evidence": "启用钩子后，提交检查运行 unittest。"}, {"from": "local_install", "to": "runtime", "kind": "使用", "evidence": "先准备 Python，再由安装脚本建立本机虚拟环境。"}, {"from": "upkeep", "to": "hook", "kind": "检查", "evidence": "体检会核对钩子文件和本机配置，不代表当前已启用。"}, {"from": "history", "to": "archived_data", "kind": "归档", "evidence": "用户确认归档后保留任务记录并重置当前计划。"}, {"from": "generate", "to": "catalog", "kind": "调用", "evidence": "生成时整理清单和定位信息。"}, {"from": "generate", "to": "scan", "kind": "生成时扫描", "evidence": "生成命令也要输出技术依赖报告，因此会运行扫描器。打开现有网页不运行扫描器。"}, {"from": "run_check", "to": "scan", "kind": "调用", "evidence": "校验命令使用同一个扫描器。"}, {"from": "scan_cmd", "to": "scan", "kind": "调用", "evidence": "只想看扫描结果时可单独运行。"}, {"from": "validate", "to": "rules", "kind": "读取", "evidence": "按配置决定哪些引用属于违规。"}, {"from": "create", "to": "plan_file", "kind": "写入", "evidence": "建计划命令写出待补充的草稿。"}, {"from": "approve", "to": "plan_file", "kind": "读取", "evidence": "审批命令读取现成计划，不会再次执行创建命令。"}, {"from": "receipt", "to": "receipt_file", "kind": "写入", "evidence": "记录任务编号、计划摘要和确认时间。"}, {"from": "proof", "to": "plan_file", "kind": "读取", "evidence": "计算当前计划的摘要。"}, {"from": "proof", "to": "receipt_file", "kind": "读取", "evidence": "读取保存的批准记录，与当前版本核对。"}, {"from": "scope", "to": "proof", "kind": "核验审批", "evidence": "检查受管文件前先确认批准仍有效。"}, {"from": "report", "to": "compare", "kind": "调用", "evidence": "对照变更前后的行号和文件。"}, {"from": "report", "to": "scope", "kind": "调用", "evidence": "同时列出越界路径。"}, {"from": "commit", "to": "verify", "kind": "调用", "evidence": "检查受管提交对应的验收记录。"}, {"from": "commit", "to": "run_check", "kind": "提交前校验", "evidence": "提交前重新校验架构。"}, {"from": "adopt", "to": "hook", "kind": "安装", "evidence": "默认安装 Git 钩子，已有钩子按接入选项处理。"}, {"from": "hook", "to": "commit", "kind": "触发检查", "evidence": "启用钩子后，每次提交前调用检查程序。"}, {"from": "doctor", "to": "hook", "kind": "检查", "evidence": "检查本机路径和钩子标记。"}, {"from": "map_test", "to": "page", "kind": "验证", "evidence": "检查页面转义和旧配置。"}, {"from": "module_tests", "to": "validate", "kind": "验证", "evidence": "模拟未声明依赖。"}, {"from": "report_test", "to": "report", "kind": "验证", "evidence": "检查共享文件与删除。"}, {"from": "gate_test", "to": "commit", "kind": "验证", "evidence": "模拟未验收和再次编辑。"}], "inventory": ["architecture/views", "tools", "tests", "scripts", ".githooks", ".agent/prompts", "src"], "uncovered": ["src/core/__init__.py", "src/feature_demo/__init__.py", "tools/__init__.py", "tools/architecture/__init__.py", "tools/dev/__init__.py", "tools/governance/__init__.py"], "views": {"architecture": {"nodes": [{"id": "ui", "title": "界面与交互", "parts": ["ui_stack", "layout", "page"]}, {"id": "dev", "title": "开发与运行", "parts": ["runtime", "yaml", "build", "renderer", "model"]}, {"id": "data", "title": "数据库与存储", "parts": ["metadata", "local_data", "archived_data"]}, {"id": "test", "title": "测试与验证", "parts": ["test_runner", "map_test", "module_tests", "report_test", "suite", "gate_test"]}, {"id": "deploy", "title": "部署与接入", "parts": ["local_install", "hook", "setup_win", "setup_unix", "hook_win", "hook_unix", "adopt"]}, {"id": "maint", "title": "维护与运维", "parts": ["history", "upkeep"]}], "edges": [{"from": "dev", "to": "ui", "index": 29}, {"from": "dev", "to": "data", "index": 30}, {"from": "deploy", "to": "test", "index": 31}, {"from": "deploy", "to": "dev", "index": 32}, {"from": "maint", "to": "deploy", "index": 33}, {"from": "maint", "to": "data", "index": 34}, {"from": "test", "to": "ui", "index": 53}]}, "forward": ["下一步", "通过", "可选", "分支", "并行", "汇合"], "support": ["安装", "部署", "验证", "测试", "启动", "检查", "触发检查", "提交前校验"], "cross": [{"from": "plan", "to": "review", "kind": "通过", "evidence": "审批有效"}, {"from": "review", "to": "plan", "kind": "退回", "evidence": "超出范围"}, {"from": "review", "to": "delivery", "kind": "下一步", "evidence": "交付试用"}, {"from": "delivery", "to": "review", "kind": "退回", "evidence": "体验不满意且仍在原范围时"}], "steps": [[{"rows": [["generate"], ["output"], ["page"]]}], [{"rows": [["run_check"], ["scan"], ["validate"], ["result"]]}], [{"rows": [["investigate"], ["create"], ["refine"], ["approve"], ["receipt"], ["proof"]]}], [{"rows": [["implement"], ["scope"], ["check_list"], ["report"]]}], [{"rows": [["trial"], ["accept"], ["commit"], ["verify"], ["submit"], ["archive"]]}], [{"rows": [["onboard"], ["adopt"], ["adapt"], ["doctor"]]}]]}, "changes": null, "report": ""};
+// Coordinates are in canvas units. Ports sit on the borders of equal-size
+// UML compartments. Long connections travel through the gutters, never a box.
+const W=252, H=144, DX=W+120, DY=H+132;
+const mid=(a,b)=>(a+b)/2;
+const lengthOf=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const horizontal=(a,b)=>a.y===b.y;
+
+function place(rows) {
+  const width=Math.max(1,...rows.map(r=>r.length));
+  const positions=new Map();
+  rows.forEach((row,j)=>row.forEach((node,i)=>{
+    const col=typeof node.col==='number'?node.col:i;
+    positions.set(node.id,{x:col*DX+W/2,y:j*DY+H/2});
+  }));
+  return {positions,width:(width-1)*DX+W,height:Math.max(0,rows.length-1)*DY+H};
+}
+
+function rowsOf(items,cols=3,snake=false){
+  const rows=[];
+  for(let i=0;i<items.length;i+=cols){
+    const row=items.slice(i,i+cols);
+    if(snake&&rows.length%2)row.forEach((n,j)=>{n.col=cols-1-j});
+    rows.push(row);
+  }
+  return rows;
+}
+
+function portRoutes(a,b){
+  const sx=Math.sign(b.x-a.x),sy=Math.sign(b.y-a.y);
+  const paths=[];
+  const right=(p,s,dy=0)=>({x:p.x+s*W/2,y:p.y+dy});
+  const bottom=(p,s,dx=0)=>({x:p.x+dx,y:p.y+s*H/2});
+  const across=(u,v,y)=>[u,{x:u.x,y},{x:v.x,y},v];
+  const down=(u,v,x)=>[u,{x,y:u.y},{x,y:v.y},v];
+  if(!sy && Math.abs(a.x-b.x)===DX)
+    for(const dy of [0,-44,44])paths.push([right(a,sx,dy),right(b,-sx,dy)]);
+  if(!sx && Math.abs(a.y-b.y)===DY)
+    for(const dx of [0,-84,84])paths.push([bottom(a,sy,dx),bottom(b,-sy,dx)]);
+  for(const side of [1,-1]){
+    for(const gap of [61,34,90]){
+      if(sx){
+        const u=bottom(a,side,sx*64), v=bottom(b,side,-sx*64);
+        if(!sy)paths.push(across(u,v,u.y+side*gap));
+        else if(side===sy)paths.push(across(u,bottom(b,-side,-sx*64),u.y+side*gap));
+      }
+      if(sy){
+        const u=right(a,side,sy*39), v=right(b,side,-sy*39);
+        if(!sx)paths.push(down(u,v,u.x+side*gap));
+        else if(side===sx)paths.push(down(u,right(b,-side,-sy*39),u.x+side*gap));
+      }
+    }
+  }
+  // For links spanning several rows and columns use a second gutter.
+  if(Math.abs(a.y-b.y)>DY&&sx||Math.abs(a.x-b.x)>DX&&sy){
+    paths.length=0;
+    for(const gap of [38,62,86]){
+      const u=bottom(a,sy),v=right(b,-sx);
+      const y=u.y+sy*gap,x=v.x-sx*gap;
+      paths.push([u,{x:u.x,y},{x,y},{x,y:v.y},v]);
+      const m=right(a,sx),n=bottom(b,-sy);
+      const x2=m.x+sx*gap,y2=n.y-sy*gap;
+      paths.push([m,{x:x2,y:m.y},{x:x2,y:y2},{x:n.x,y:y2},n]);
+    }
+  }
+  return paths;
+}
+
+function segments(path){
+  return path.slice(1).map((b,i)=>{
+    const a=path[i];
+    return {a,b,len:lengthOf(a,b),h:horizontal(a,b),
+      l:Math.min(a.x,b.x),r:Math.max(a.x,b.x),t:Math.min(a.y,b.y),d:Math.max(a.y,b.y)};
+  });
+}
+
+function collide(a,b,gap=0){
+  return a.r+gap>=b.l&&b.r+gap>=a.l&&a.d+gap>=b.t&&b.d+gap>=a.t;
+}
+
+function wirePlan(rows,edges){
+  const plan=place(rows), {positions}=plan;
+  const boxes=[...positions.values()].map(p=>({l:p.x-W/2,r:p.x+W/2,t:p.y-H/2,d:p.y+H/2}));
+  const used=[],labels=[];
+  const distance=e=>lengthOf(positions.get(e.from),positions.get(e.to));
+  const arranged=edges.filter(e=>positions.has(e.from)&&positions.has(e.to)&&e.from!==e.to)
+    .sort((a,b)=>distance(a)-distance(b));
+  for(const edge of arranged){
+    const a=positions.get(edge.from),b=positions.get(edge.to);
+    const width=Math.min(104,Math.max(48,Array.from(edge.text).length*14+16));
+    let best;
+    for(const path of portRoutes(a,b)){
+      const lines=segments(path);
+      let score=path.length*8;
+      for(const piece of lines){
+        score+=piece.len/24;
+        for(const old of used)if(collide(old,piece,6))score+=piece.h===old.h?600:14;
+        if(labels.some(t=>collide(t,piece,4)))score+=300;
+      }
+      for(const seg of lines){
+        if(seg.len<(seg.h?width+8:29))continue;
+        const x=mid(seg.a.x,seg.b.x),y=mid(seg.a.y,seg.b.y);
+        const rect={l:x-width/2,r:x+width/2,t:y-12,d:y+12};
+        let cost=score+(seg.h?0:3);
+        if(boxes.some(q=>collide(q,rect,3)))cost+=1000;
+        if(labels.some(q=>collide(q,rect,4)))cost+=800;
+        if(used.some(q=>collide(q,rect,3)))cost+=300;
+        if(!best||best.cost>cost)best={path,lines,rect,cost,x,y,width};
+      }
+    }
+    edge.route=best;
+    used.push(...best.lines);
+    labels.push(best.rect);
+  }
+  const points=arranged.flatMap(e=>e.route.path);
+  const left=Math.min(0,...points.map(p=>p.x),...labels.map(l=>l.l));
+  const top=Math.min(0,...points.map(p=>p.y),...labels.map(l=>l.t));
+  const right=Math.max(plan.width,...points.map(p=>p.x),...labels.map(l=>l.r));
+  const bottom=Math.max(plan.height,...points.map(p=>p.y),...labels.map(l=>l.d));
+  return {...plan,edges:arranged,left,top,right,bottom};
+}
+
+function linePath(path){
+  let d='M'+path[0].x+' '+path[0].y;
+  for(let i=1;i<path.length-1;i++){
+    const p=path[i],a=path[i-1],b=path[i+1];
+    const r=Math.min(10,lengthOf(a,p)/2,lengthOf(b,p)/2);
+    d+=' L'+(p.x+r*Math.sign(a.x-p.x))+' '+(p.y+r*Math.sign(a.y-p.y));
+    d+=' Q'+p.x+' '+p.y+' '+(p.x+r*Math.sign(b.x-p.x))+' '+(p.y+r*Math.sign(b.y-p.y));
+  }
+  const end=path[path.length-1];
+  return d+' L'+end.x+' '+end.y;
+}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const unique=values=>[...new Set(values)];
+const iconPaths={
+  logo:'M12 2 22 7 12 12 2 7 Z M2 12 12 17 22 12 M2 17 12 22 22 17',
+  tree:'M8 3h8v5H8z M12 8v4 M5 16v-4h14v4 M2 16h6v5H2z M16 16h6v5h-6z',
+  layers:'M3 5h7v5H3z M14 14h7v5h-7z M10 7h8v4 M14 17H6v-4',
+  panel:'M3 4h18v16H3z M9 4v16', search:'M16 16l5 5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 .4-1 2 M12 17h.1',
+  full:'M3 9V3h6 M15 3h6v6 M3 15v6h6 M15 21h6v-6', fit:'M3 8V3h5 M16 3h5v5 M3 16v5h5 M16 21h5v-5 M8 8h8v8H8z',
+  folder:'M3 6V4h7l2 3h9v13H3z M3 10h18', file:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h5',
+  back:'M21 12H4l7-7 M4 12l7 7', close:'M5 5l14 14 M5 19 19 5', minus:'M5 12h14',plus:'M5 12h14 M12 5v14',
+  ui:'M3 4h18v13H3z M12 17v4 M8 21h8 M3 8h18',
+  dev:'M7 7l-5 5 5 5 M17 7l5 5-5 5 M14 4l-4 16',
+  data:'M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0 M3 6v12a9 3.5 0 0 0 18 0V6 M3 12a9 3.5 0 0 0 18 0',
+  test:'M12 2 21 6v6c0 5-6 9-9 10-3-1-9-5-9-10V6z M8 12l3 3 5-6',
+  deploy:'M12 2l10 5v10l-10 5-10-5V7z M2 7l10 5 10-5 M12 12v10 M7 5l10 5',
+  maint:'M3 12h5l3-8 4 16 2-8h4',
+  module:'M5 4h15v16H5V4 M3 8h5v3H3z M3 14h5v3H3z M12 9h4 M12 15h4',
+  user:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 1 1 16 0',
+  flow:'M4 5h16v14H4z M8 12h8 M13 9l3 3-3 3'
+};
+const icon=name=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(iconPaths[name]||iconPaths.module)+'"/></svg>';
+for(const el of document.querySelectorAll('[data-icon]'))el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));
+
+const features=data.features, parts=features.flatMap(f=>f.parts);
+const byID=list=>new Map(list.map(item=>[item.id,item]));
+const part=byID(parts),feature=byID(features),owner=new Map();
+for(const f of features)for(const p of f.parts)owner.set(p.id,f);
+const isForward=l=>data.views.forward.includes(l.kind);
+const isFlow=l=>isForward(l)||l.kind==='退回';
+const isSupport=l=>data.views.support.includes(l.kind)||[l.from,l.to].some(id=>['部署','测试','维护'].includes(part.get(id).role));
+const changed=f=>Object.hasOwn(data.changes||{},f.id)?data.changes[f.id]:'';
+const palette=['#8ad6f8','#a8bbfa','#bfa8fa','#85d8c5','#e9c58f','#a2c9dd'];
+const categories=['flow','retry','use','support'];
+const describe={flow:'执行顺序',retry:'退回重做',use:'调用或读写',support:'安装与验证'};
+const category=l=>isForward(l)?'flow':l.kind==='退回'?'retry':isSupport(l)?'support':'use';
+const uniqueGroups=unique(features.map(f=>f.group));
+const stack=data.views.architecture;
+const state={tab:'features',focus:null,mode:'all',only:false,query:'',role:''};
+const viewport={x:0,y:0,z:1};
+let graph,layout,current,drag,selected=null;
+const mobile=matchMedia('(max-width:780px)');
+const canvas=$('canvas');
+const technical=()=>state.tab==='architecture';
+
+function matches(f){
+  return (!state.only||changed(f))&&(!state.role||f.parts.some(p=>p.role===state.role))&&
+   [f.name,f.group,f.id,f.purpose,...f.parts.flatMap(p=>[p.label,p.symbol,p.file,p.module])].join(' ').toLowerCase().includes(state.query);
+}
+function groupEdges(raw){
+  const grouped=new Map();
+  for(const e of raw){
+    if(e.from===e.to)continue;
+    const key=JSON.stringify([e.from,e.to,e.type]);
+    if(!grouped.has(key))grouped.set(key,{from:e.from,to:e.to,type:e.type,links:[]});
+    grouped.get(key).links.push(e.link);
+  }
+  return Array.from(grouped.values(),e=>{
+    const kinds=unique(e.links.map(l=>l.kind));
+    const first=e.links[0];
+    const condition=e.links.length===1&&isFlow(first)&&Array.from(first.evidence).length<=6&&
+      (first.kind==='退回'||first.kind==='通过'||(first.kind==='下一步'&&owner.get(first.from)!==owner.get(first.to)));
+    const label=condition?first.evidence:kinds.join(' / ');
+    e.text=Array.from(label).length>6?kinds.length>1?'多项关联':Array.from(label).slice(0,5).join('')+'…':label;
+    return e;
+  });
+}
+function segment(l,from=l.from,to=l.to,type=category(l)){return {from,to,type,link:l}}
+
+function systemGraph(){
+  const nodes=stack.nodes.map((s,i)=>{
+    const items=s.parts.map(id=>part.get(id)), labels=unique(items.map(p=>p.label));
+    const gap=s.id==='data'&&!items.some(p=>p.role==='数据库')&&!labels.some(t=>t.includes('无数据库'));
+    return {id:s.id,title:s.title,tag:labels.length?items.length+' 处依据':'待盘点',
+      copy:labels.slice(0,2).join('  /  ')||'尚无已登记的技术依据',items,
+      note:gap?'未登记数据库，不能据此推断是否使用数据库。':'',
+      glyph:s.id,accent:items.length?palette[i]:'#7e8996',kind:'tech'};
+  });
+  const edges=stack.edges.map(e=>segment(data.links[e.index],e.from,e.to,'use'));
+  return {nodes,rows:rowsOf(nodes),edges:groupEdges(edges)};
+}
+
+function featureGraph(){
+  const included=features.filter(matches);
+  const ids=new Set(included.map(f=>f.id));
+  const links=data.links.filter(l=>owner.get(l.from)!==owner.get(l.to)&&ids.has(owner.get(l.from).id)&&ids.has(owner.get(l.to).id));
+  const forward=links.filter(isForward);
+  // Follow explicit hand-offs. Unconnected features never acquire an arrow from layout.
+  const ordered=[],seen=new Set();
+  function visit(f){
+    if(seen.has(f))return;
+    seen.add(f);ordered.push(f);
+    for(const edge of forward)if(owner.get(edge.from)===f)visit(owner.get(edge.to));
+  }
+  const starts=forward.map(l=>owner.get(l.from)).filter(f=>!forward.some(l=>owner.get(l.to)===f));
+  starts.forEach(visit);
+  forward.forEach(l=>visit(owner.get(l.from)));
+  const mainCount=ordered.length;
+  included.forEach(visit);
+  const nodes=ordered.map((f,i)=>({
+    id:f.id,f,title:f.name,copy:f.purpose,items:f.parts,kind:'feature',tag:f.group,
+    glyph:i<mainCount?'flow':'module',accent:palette[(uniqueGroups.indexOf(f.group)+1)%palette.length],
+    status:changed(f)
+  }));
+  const raw=links.filter(l=>state.mode==='all'?l.kind!=='退回':state.mode==='flow'?isFlow(l):!isFlow(l))
+    .map(l=>segment(l,owner.get(l.from).id,owner.get(l.to).id));
+  const rows=[...rowsOf(nodes.slice(0,mainCount)),...rowsOf(nodes.slice(mainCount))];
+  return {nodes,rows,edges:groupEdges(raw)};
+}
+
+function partNode(p,index){
+  const f=owner.get(p.id);
+  const user=p.role==='用户',ext=f!==state.focus;
+  const copy=p.symbol||p.file.split('/').pop();
+  return {id:p.id,f,items:[p],kind:'part',title:p.label,copy,
+    accent:ext?palette[2]:user?palette[4]:palette[0],glyph:user?'user':p.role==='文件'?'file':'module',
+    tag:ext?f.name:p.role,number:index};
+}
+
+function detailGraph(){
+  const f=state.focus,flow=state.mode==='flow';
+  const edges=data.links.filter(l=>(owner.get(l.from)===f||owner.get(l.to)===f)&&
+    (flow?isFlow(l):state.mode==='support'?!isFlow(l)&&isSupport(l):!isFlow(l)&&!isSupport(l)));
+  // Keep the local lifecycle readable. Transitions to other features live
+  // on the exact step that transfers control, including conditional retries.
+  const present=new Set(edges.flatMap(l=>[l.from,l.to]).filter(id=>!flow||owner.get(id)===f));
+  const rows=[],used=new Set();
+  const routes=data.views.steps[features.indexOf(f)];
+  if(flow){
+    for(const path of routes){
+      const levels=path.rows;
+      const grouped=levels.map((level,i)=>level.map(id=>{
+        used.add(id);
+        const node=partNode(part.get(id),String(i+1).padStart(2,'0'));
+        const arrival=edges.filter(l=>isForward(l)&&l.to===id&&owner.get(l.from)===f);
+        node.copy=arrival.length===1?arrival[0].evidence:arrival.length?'按连线标注的条件进入此步骤':'从这里开始';
+        return node;
+      }));
+      if(grouped.every(level=>level.length===1))rows.push(...rowsOf(grouped.flat(),3,true));
+      else rows.push(...grouped);
+    }
+  }
+  const extra=[...present].filter(id=>!used.has(id)).map(id=>partNode(part.get(id)));
+  const fallback=flow&&!present.size;
+  if(fallback)extra.push(...f.parts.map(p=>partNode(p)));
+  rows.push(...rowsOf(extra));
+  if(flow)for(const n of rows.flat()){
+    n.transitions=edges.filter(l=>(l.from===n.id||l.to===n.id)&&owner.get(l.from)!==owner.get(l.to));
+    const prior=n.transitions.find(l=>isForward(l)&&l.to===n.id);
+    if(prior&&n.number==='01')n.copy='接续「'+owner.get(prior.from).name+'」 · '+prior.evidence;
+    const next=n.transitions.filter(l=>l.from===n.id);
+    if(next.length>1)n.exit='查看 '+next.length+' 条去向';
+    else if(next.length)n.exit=(isForward(next[0])?'转到':'退回')+'「'+owner.get(next[0].to).name+'」';
+  }
+  return {nodes:rows.flat(),rows,edges:groupEdges(edges.map(l=>segment(l))),
+    note:fallback?'尚未登记执行顺序，以下仅展示组成部分。':flow&&routes.some(r=>!r.rows.length)?'流程存在环路，起点待核实。':''};
+}
+
+function outline(){
+  const list=$('outline');
+  if(technical()){
+    list.innerHTML='<details open><summary>技术组成</summary>'+graph.nodes.map((n,i)=>
+      '<button data-select="'+i+'" style="--accent:'+n.accent+'">'+icon(n.glyph)+esc(n.title)+'</button>').join('')+'</details>';
+    return;
+  }
+  const folded=new Set(Array.from(list.querySelectorAll('details:not([open])'),d=>d.dataset.group));
+  list.innerHTML=uniqueGroups.map((g,i)=>{
+    const items=features.filter(f=>f.group===g&&matches(f));
+    if(!items.length)return '';
+    return '<details data-group="'+i+'" '+(folded.has(String(i))&&!state.query?'':'open')+'><summary>'+esc(g)+'</summary>'+
+      items.map(f=>'<button data-feature="'+features.indexOf(f)+'" style="--accent:'+palette[(i+1)%palette.length]+'" aria-pressed="'+(state.focus===f)+'">'+
+        icon('module')+esc(f.name)+'</button>').join('')+'</details>';
+  }).join('')||'<p>没有匹配的功能</p>';
+}
+
+function toolbar(){
+  for(const tab of ['features','architecture'])$(tab).setAttribute('aria-pressed',String(tab===state.tab));
+  $('workspace').querySelector('.filters').hidden=technical();
+  $('role').value=state.role;
+  $('search').value=state.query;
+  $('search').placeholder=technical()?'查技术、组件或文件':'查功能、文件或函数';
+  $('changed').setAttribute('aria-pressed',String(state.only));
+  $('crumb').innerHTML=technical()?icon('layers')+'<b>项目架构</b>':state.focus?
+    '<button data-home>'+icon('back')+'功能全景</button> / <b>'+esc(state.focus.name)+'</b>':icon('tree')+'<b>功能全景</b>';
+  const choices=technical()?[]:state.focus?[['flow','流程'],['use','依赖'],['support','测试与部署'],['code','代码']]:
+    [['all','综合'],['flow','流程'],['use','依赖']];
+  $('modes').hidden=!choices.length;
+  $('modes').innerHTML=choices.map(([k,label])=>'<button data-mode="'+k+'" aria-pressed="'+(k===state.mode)+'">'+label+'</button>').join('');
+}
+
+function paint(){
+  const defs=categories.map(t=>'<marker id="arrow-'+t+'" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path fill="var(--'+t+')" d="M0 0L10 5L0 10L2 5Z"/></marker>').join('');
+  $('wires').innerHTML='<defs>'+defs+'</defs>'+layout.edges.map((e,i)=>{
+    const {x,y,width,path}=e.route,d=linePath(path);
+    return '<g class="wire" data-edge="'+i+'" style="--ink:var(--'+e.type+')" tabindex="0" role="button" aria-label="'+esc(edgeText(e))+'">'+
+      '<path class="'+e.type+'" d="'+d+'" marker-end="url(#arrow-'+e.type+')"/><path class="track" d="'+d+'"/>'+
+      '<rect x="'+(x-width/2)+'" y="'+(y-12)+'" width="'+width+'" height="24" rx="6"/><text x="'+x+'" y="'+y+'">'+esc(e.text)+'</text></g>';
+  }).join('');
+  $('nodes').innerHTML=graph.nodes.map((n,i)=>{
+    const {x,y}=layout.positions.get(n.id);
+    return '<button class="node '+(n.kind==='part'?'sub ':'')+(n.status?'changed':'')+'" data-select="'+i+'" style="--accent:'+n.accent+
+      ';left:'+(x-W/2)+'px;top:'+(y-H/2)+'px;width:'+W+'px;height:'+H+'px" aria-label="'+esc(n.title)+'">'+
+      '<span class="node-top">'+icon(n.glyph)+'<strong>'+esc(n.title)+'</strong><small>'+esc(n.number||'')+'</small></span>'+
+      '<span class="node-copy">'+esc(n.copy)+'</span><span class="node-bottom"><span>'+esc(n.tag)+'</span>'+
+      '<span class="go" '+(n.kind==='feature'?'data-feature="'+features.indexOf(n.f)+'"':'')+'>'+
+      (n.kind==='feature'?'展开流程 ↗':n.kind==='tech'?'技术详情 ›':n.exit?esc(n.exit)+' ›':'查看依据 ›')+'</span></span></button>';
+  }).join('');
+  $('legend').innerHTML=categories.filter(t=>layout.edges.some(e=>e.type===t)).map(t=>'<span><i class="'+(t==='flow'?'':'dashed')+'" style="--ink:var(--'+t+')"></i>'+esc(technical()?'技术关联':describe[t])+'</span>').join('');
+  $('stats').textContent=graph.note||graph.nodes.length+' 个节点　/　'+layout.edges.length+' 组关系';
+  $('empty').hidden=!!graph.nodes.length;
+  $('empty').textContent=state.focus?'此功能没有登记这类关系，可切换到代码查看全部组成。':'没有匹配结果，试试其他关键词或职责。';
+}
+function transform(){
+  const {x,y,z}=viewport;
+  $('scene').style.transform='translate('+x+'px,'+y+'px) scale('+z+')';
+  $('percent').textContent=Math.round(z*100)+'%';
+  canvas.style.backgroundPosition=x+'px '+y+'px';
+  canvas.style.backgroundSize=21*Math.max(.65,z)+'px '+21*Math.max(.65,z)+'px';
+}
+function fit(initial=false){
+  if(!layout)return;
+  const {left,top,right,bottom}=layout;
+  const width=canvas.clientWidth,height=canvas.clientHeight;
+  const padding=mobile.matches?16:34;
+  const usable=height-(mobile.matches?90:64);
+  const whole=Math.min(1.2,(width-2*padding)/Math.max(right-left,1),(usable-56)/Math.max(bottom-top,1));
+  const z=initial===true?Math.max(.78,whole):Math.max(.05,whole);
+  Object.assign(viewport,{z,x:Math.max(padding-left*z,width/2-mid(left,right)*z),y:Math.max(38-top*z,usable/2+6-mid(top,bottom)*z)});
+  transform();
+}
+function zoom(value,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
+  const z=Math.max(.05,Math.min(value,3)),ratio=z/viewport.z;
+  Object.assign(viewport,{x:x-(x-viewport.x)*ratio,y:y-(y-viewport.y)*ratio,z});
+  transform();
+}
+function draw(){
+  closePanel();
+  graph=technical()?systemGraph():state.focus?detailGraph():featureGraph();
+  if(technical()&&state.query){
+    const matching=graph.nodes.filter(n=>[n.title,...n.items.flatMap(p=>[p.label,p.file,p.symbol])].join(' ').toLowerCase().includes(state.query));
+    graph.nodes=matching;
+    graph.rows=rowsOf(matching);
+  }
+  if(canvas.clientWidth<840&&graph.nodes.length>1){
+    const sorted=graph.nodes.map(n=>{delete n.col;return n});
+    graph.rows=rowsOf(sorted,canvas.clientWidth<570?1:2,state.mode==='flow'&&!!state.focus);
+  }
+  current=byID(graph.nodes);
+  layout=wirePlan(graph.rows,graph.edges);
+  toolbar();outline();paint();fit(true);
+}
+function transitionButton(n,link){
+  const out=n.id===link.from;
+  const other=part.get(out?link.to:link.from);
+  const prefix=(link.kind==='退回'?(out?'退回到':'退回自'):(out?'转到':'来自'));
+  return '<button data-jump="'+parts.indexOf(other)+'">'+prefix+'「'+esc(owner.get(other.id).name)+'」 · '+esc(other.label)+' ↗</button><small>'+esc(link.evidence)+'</small>';
+}
+function openNode(index){
+  const n=graph.nodes[index];
+  if(!n)return;
+  const related=layout.edges.filter(e=>e.from===n.id||e.to===n.id);
+  const enter=n.kind==='feature'?'<button class="primary" data-feature="'+features.indexOf(n.f)+'">展开执行流程 →</button>':'';
+  const locations=n.items.map(p=>'<details '+(n.items.length===1?'open':'')+'><summary>'+esc(p.label)+'</summary>'+locationText(p)+'</details>').join('');
+  const ref=n.kind==='tech'?unique(n.items.map(p=>owner.get(p.id))).map(f=>'<button data-feature="'+features.indexOf(f)+'">'+esc(f.name)+' ↗</button>').join(''):'';
+  const cross=n.kind==='part'&&n.f!==state.focus?'<button class="primary" data-feature="'+features.indexOf(n.f)+'">进入「'+esc(n.f.name)+'」 →</button>':'';
+  panel(n.title,'<small>'+esc(n.tag)+'</small><p>'+esc(n.copy)+'</p>'+enter+cross+
+    (n.status?'<p class="hint">'+esc(n.status)+'</p>':'')+(n.note?'<p>'+esc(n.note)+'</p>':'')+
+    (n.transitions?.length?'<h3>与其他功能的交接</h3>'+n.transitions.map(l=>transitionButton(n,l)).join(''):'')+
+    (related.length?'<h3>直接关联</h3>'+related.map(e=>'<button data-edge="'+layout.edges.indexOf(e)+'">'+esc(edgeText(e))+'</button>').join(''):'')+
+    (ref?'<h3>对应功能</h3>'+ref:'')+
+    (locations?'<h3>文件与代码位置</h3>'+locations:''));
+  selected={node:index};positionPanel(layout.positions.get(n.id));highlight(selected);
+}
+function locationText(p){
+  const shared=features.filter(f=>f!==owner.get(p.id)&&f.parts.some(item=>item.file===p.file));
+  return '<small>'+esc([owner.get(p.id).name,p.role,p.module].filter(Boolean).join(' · '))+'</small><code>'+esc(p.file)+
+    (p.lines?':'+unique(p.lines).join('–'):' · 仅定位到文件')+'</code>'+
+    (p.symbol?'<p>'+esc(p.symbol)+'</p>':'')+
+    (shared.length?'<small>共用此文件的功能有 '+esc(shared.map(o=>o.name).join('、'))+'</small>':'');
+}
+function edgeText(e){return current.get(e.from).title+' — '+e.text+' → '+current.get(e.to).title}
+function openEdge(index){
+  const e=layout.edges[index];
+  const meanings={flow:'这是执行顺序。满足标出的条件后，才能走到箭头所指的步骤。',retry:'遇到标出的情况时，返回箭头所指的步骤重新处理。',
+    use:'这是使用关系。箭头从发起方指向被用到的程序或数据，不代表两项功能的执行顺序。',support:'这是安装、启动或检查关系。箭头指向被安装、启动或检查的对象。'};
+  const meaning=technical()?'箭头从执行动作的组件指向作用对象。连线描述技术关联，不表示项目阶段的先后顺序。':meanings[e.type];
+  panel(edgeText(e),'<p>'+meaning+'</p>'+e.links.map(l=>{
+    const a=part.get(l.from),b=part.get(l.to);
+    return '<div class="line"><strong>'+esc(a.label)+' — '+esc(l.kind)+' → '+esc(b.label)+'</strong><p>'+esc(l.evidence)+'</p>'+
+      [a,b].map(p=>'<details><summary>'+esc(p.label)+'</summary>'+locationText(p)+'</details>').join('')+'</div>';
+  }).join('')+[e.from,e.to].map(id=>'<button data-select="'+graph.nodes.indexOf(current.get(id))+'">查看「'+esc(current.get(id).title)+'」</button>').join(''));
+  selected={edge:index};positionPanel(e.route);highlight(selected);
+}
+function highlight(target){
+  const lit=new Set(),edges=new Set();
+  if(target){
+    const id=target.node==null?null:graph.nodes[target.node].id;
+    if(id!==null)lit.add(id);
+    layout.edges.forEach((e,i)=>{
+      if(i===target.edge||e.from===id||e.to===id){lit.add(e.from);lit.add(e.to);edges.add(i)}
+    });
+  }
+  for(const b of $('nodes').children){
+    const i=+b.dataset.select;
+    b.classList.toggle('dim',!!target&&!lit.has(graph.nodes[i].id));
+    b.classList.toggle('lit',target?.node===i||target?.edge!=null&&lit.has(graph.nodes[i].id));
+  }
+  for(const g of $('wires').querySelectorAll('g')){
+    g.classList.toggle('dim',!!target&&!edges.has(+g.dataset.edge));
+    g.classList.toggle('lit',edges.has(+g.dataset.edge));
+  }
+}
+function positionPanel(point){
+  // Open on the opposite side so that the target stays clickable.
+  const x=viewport.x+point.x*viewport.z;
+  $('inspector').classList.toggle('left',x>canvas.clientWidth/2);
+}
+function panel(title,html,wide=false){
+  $('inspector').classList.remove('left');
+  if(mobile.matches)$('side').hidden=true;
+  $('tip').hidden=true;
+  $('details').innerHTML='<h2>'+esc(title)+'</h2>'+html;
+  $('inspector').hidden=false;
+  $('inspector').classList.toggle('wide',wide);
+  $('inspector').scrollTop=0;
+}
+function closePanel(){
+  $('inspector').hidden=$('tip').hidden=true;
+  selected=null;
+  if(graph)highlight(null);
+}
+function codeList(){
+  const f=state.focus;
+  panel(f.name+' · 代码位置',unique(f.parts.map(p=>p.role)).map(r=>'<h3>'+esc(r)+'</h3>'+
+    f.parts.filter(p=>p.role===r).map(p=>'<div class="line"><b>'+esc(p.label)+'</b>'+locationText(p)+'</div>').join('')).join(''));
+}
+function home(tab=state.tab){
+  if(mobile.matches)$('side').hidden=true;
+  Object.assign(state,{tab,focus:null,mode:'all',query:'',role:'',only:false});
+  draw();
+}
+function focusFeature(index){
+  const f=features[index];
+  if(!f)return;
+  if(mobile.matches)$('side').hidden=true;
+  Object.assign(state,{tab:'features',focus:f,mode:'flow',query:'',role:'',only:false});
+  draw();
+}
+function back(){
+  if(!$('inspector').hidden)return closePanel();
+  if(state.focus||state.mode!=='all'||state.query||state.role||state.only)home();
+}
+function guide(){
+  panel('读图说明',
+    '<h3>功能地图</h3><p>每个框代表一个功能。综合图显示前进步骤和跨功能使用关系。选择“流程”可查看退回路径，选择“依赖”只看使用关系。点框看摘要，点“展开流程”看内部步骤。点步骤查看跨功能的交接、退回条件及具体代码。</p>'+
+    '<h3>项目架构</h3><p>按实际职责汇总开发、界面、存储、测试、部署和维护。点节点查技术依据与对应功能。未登记代表证据不足，不能据此断言没有使用。</p>'+
+    '<h3>怎样读线</h3><p>实线按箭头推进。通过表示有前提，可选表示允许跳过，并行允许同时做，汇合需等待各分支。橙色虚线表示退回。其他虚线指向使用或检查的对象。读和写都指向数据。</p>'+
+    '<p>点连线查看具体动作和依据。图上位置、并排、没有连线本身均不表示先后、并行或独立。</p>'+
+    '<h3>画布操作</h3><p>拖动平移，滚轮缩放。双击功能展开，双击空白适应画布。按 / 搜索，F 适应画布，Esc 关闭详情或返回。</p>');
+}
+
+let ignoreClick=false;
+canvas.addEventListener('wheel',event=>{
+  event.preventDefault();
+  const r=canvas.getBoundingClientRect();
+  zoom(viewport.z*Math.exp(-Math.sign(event.deltaY)*.13),event.clientX-r.left,event.clientY-r.top);
+},{passive:false});
+canvas.onpointerdown=e=>{
+  if(e.button!==0)return;
+  ignoreClick=false;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.x,top:viewport.y};
+};
+canvas.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!ignoreClick&&Math.hypot(dx,dy)<4)return;
+  ignoreClick=true;
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add('drag');$('tip').hidden=true;
+  viewport.x=drag.left+dx;viewport.y=drag.top+dy;transform();
+};
+function endDrag(){drag=null;canvas.classList.remove('drag')}
+window.addEventListener('pointerup',endDrag);
+window.addEventListener('pointercancel',endDrag);
+canvas.onpointerover=e=>{
+  if(drag||e.pointerType==='touch')return;
+  const item=e.target.closest('[data-edge],[data-select]');
+  if(!item)return;
+  const i=item.dataset.edge;
+  highlight(i!=null?{edge:+i}:{node:+item.dataset.select});
+  if(i!=null){
+    const t=$('tip'),b=canvas.getBoundingClientRect(),l=layout.edges[i];
+    t.textContent=l.links.map(k=>part.get(k.from).label+' — '+k.kind+' → '+part.get(k.to).label+'\n'+k.evidence).join('\n');
+    t.hidden=false;
+    t.style.left=Math.max(6,Math.min(e.clientX-b.left+12,b.width-t.offsetWidth-10))+'px';
+    t.style.top=Math.max(6,Math.min(e.clientY-b.top+16,b.height-t.offsetHeight-10))+'px';
+  }
+};
+canvas.onpointerout=e=>{
+  if(e.target.closest('[data-edge],[data-select]')){$('tip').hidden=true;highlight(selected)}
+};
+document.addEventListener('click',e=>{
+  if(ignoreClick&&canvas.contains(e.target)){ignoreClick=false;return}
+  const b=e.target.closest('[data-jump],[data-feature],[data-select],[data-edge],[data-mode],[data-home]');
+  if(!b){if(canvas.contains(e.target))closePanel();return}
+  const d=b.dataset;
+  if(d.jump!=null){
+    const p=parts[+d.jump];
+    focusFeature(features.indexOf(owner.get(p.id)));
+    const i=graph.nodes.findIndex(n=>n.id===p.id);
+    if(i>=0){
+      const pos=layout.positions.get(p.id);
+      const x=viewport.x+pos.x*viewport.z,y=viewport.y+pos.y*viewport.z;
+      const bounds=(v,span,pad)=>Math.max(pad,Math.min(v,span-pad))-v;
+      viewport.x+=bounds(x,canvas.clientWidth,W/2*viewport.z+18);
+      viewport.y+=bounds(y,canvas.clientHeight-78,H/2*viewport.z+24);
+      transform();openNode(i);
+    }
+  }
+  else if(d.feature!=null)focusFeature(+d.feature);
+  else if(d.select!=null)openNode(+d.select);
+  else if(d.edge!=null)openEdge(+d.edge);
+  else if(d.home!=null)home();
+  else if(d.mode==='code')codeList();
+  else {state.mode=d.mode;draw()}
+});
+canvas.ondblclick=e=>{
+  const item=e.target.closest('[data-select]');
+  if(!item){if(!e.target.closest('.wire'))fit();return}
+  const n=graph.nodes[+item.dataset.select];
+  if(n.kind==='feature')focusFeature(features.indexOf(n.f));
+};
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(e.target===input)input.blur();back();return}
+  if(e.ctrlKey||e.metaKey||/INPUT|SELECT/.test(e.target.tagName))return;
+  if(e.key==='/'){
+    e.preventDefault();
+    if($('side').hidden){$('side').hidden=false;draw()}
+    input.focus();
+  }
+  if(e.key.toLowerCase()==='f')fit();
+  if(e.key==='+'||e.key==='=')zoom(viewport.z*1.2);
+  if(e.key==='-')zoom(viewport.z/1.2);
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.wire')){e.preventDefault();openEdge(+e.target.dataset.edge)}
+});
+const input=$('search');
+for(const r of unique(parts.map(p=>p.role)))$('role').add(new Option(r,r));
+function filter(){
+  const value=input.value,role=$('role').value;
+  Object.assign(state,{query:value.trim().toLowerCase(),role,mode:'all',focus:null});
+  draw();input.value=value;
+}
+input.oninput=$('role').onchange=filter;
+$('changed').onclick=()=>{state.only=!state.only;filter()};
+$('features').onclick=()=>home('features');
+$('architecture').onclick=()=>home('architecture');
+$('menu').onclick=()=>{$('side').hidden=!$('side').hidden;requestAnimationFrame(draw)};
+$('side').hidden=matchMedia('(max-width:1100px)').matches;
+$('help').onclick=guide;
+$('close').onclick=closePanel;
+$('fit').onclick=fit;
+$('plus').onclick=()=>zoom(viewport.z*1.2);
+$('minus').onclick=()=>zoom(viewport.z/1.2);
+$('percent').onclick=()=>zoom(1);
+$('full').hidden=!document.fullscreenEnabled;
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('name').textContent=data.project;
+document.title=data.project+(data.changes?' · 本次修改与验收':' · 项目地图');
+$('missing').append('未归类文件 · '+(data.inventory.length?data.uncovered.length:'未盘点'));
+$('missing').onclick=()=>panel('未归类文件','<p>盘点范围　'+esc(data.inventory.join('、')||'未设置')+'</p>'+data.uncovered.map(p=>'<code>'+esc(p)+'</code>').join(''));
+if(data.changes){
+  $('report').hidden=$('changed').hidden=false;
+  $('report').onclick=()=>panel('本次修改与验收','<pre>'+esc(data.report)+'</pre>',true);
+}
+window.addEventListener('resize',()=>{if(mobile.matches)$('side').hidden=true;draw()});
+draw();
+
+</script>
+</body>
+</html>

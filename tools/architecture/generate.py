@@ -2,19 +2,19 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 
-from tools.governance.config import load_config
+from tools.governance.config import load_config, GovernanceError
+from tools.governance import features
 from tools.governance.scanner import scan_project
 from tools.governance.graph import hierarchy_diagram, dependencies_diagram, allowed_dependencies_diagram
 
 
 def expected_outputs(config: dict) -> dict[str, str]:
-    root = config["root"]
     modules = config["modules"]
     report = scan_project(config)
     project_name = str(config["project"].get("name", "UnnamedProject"))
     return {
+        **features.outputs(config),
         "architecture/generated/dependency-report.json": json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         "architecture/diagrams/hierarchy.mmd": hierarchy_diagram(project_name, modules),
         "architecture/diagrams/dependencies.mmd": dependencies_diagram(modules, report["detected_edges"]),
@@ -28,7 +28,17 @@ def main() -> int:
     parser.add_argument("--quiet", action="store_true", help="Reduce normal output; suitable for hooks")
     args = parser.parse_args()
     config = load_config()
-    outputs = expected_outputs(config)
+    try:
+        outputs = expected_outputs(config)
+    except GovernanceError as exc:
+        print(exc)
+        return 1
+    if features.HTML not in outputs:
+        leftovers = [name for name in (features.HTML, features.DIAGRAM, features.INDEX)
+                     if (config["root"] / name).exists()]
+        if leftovers:
+            print("Feature catalog missing. Restore features.yml or review obsolete outputs: " + ", ".join(leftovers))
+            return 1
     stale = []
     for relative, content in outputs.items():
         path = config["root"] / relative

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>项目地图</title>
+<style>__STYLES__</style>
+</head>
+<body>
+<header>
+ <div class="brand"><button id="menu" title="显示或收起目录" aria-label="切换目录" data-icon="panel"></button><span data-icon="logo"></span><strong id="name"></strong></div>
+ <nav aria-label="地图类型"><button id="features" data-icon="tree">功能地图</button><button id="architecture" data-icon="layers">项目架构</button></nav>
+ <div class="actions"><button id="report" hidden data-icon="file">变更报告</button><button id="help" data-icon="help" title="读图说明">读图说明</button><button id="full" data-icon="full" aria-label="全屏" title="全屏"></button></div>
+</header>
+<div id="workspace">
+ <aside id="side">
+  <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="查功能、技术或文件" aria-label="搜索"><kbd>/</kbd></label>
+  <div class="filters"><select id="role" aria-label="按职责筛选"><option value="">全部职责</option></select><button hidden id="changed">仅改动</button></div>
+  <div id="outline"></div>
+  <button id="missing" data-icon="folder"></button>
+ </aside>
+ <main>
+  <div class="bar"><div id="crumb"></div><div id="modes"></div></div>
+  <div id="canvas" tabindex="0" aria-label="关系图画布，滚轮缩放，拖动平移">
+   <div id="scene"><svg id="wires" xmlns="http://www.w3.org/2000/svg"></svg><div id="nodes"></div></div>
+   <div id="empty" hidden></div>
+   <div id="tip" hidden></div>
+  </div>
+  <div id="legend"></div>
+  <div class="zoom">
+   <button id="minus" data-icon="minus" title="缩小" aria-label="缩小"></button>
+   <button id="percent" title="还原至 100%">100%</button>
+   <button id="plus" data-icon="plus" title="放大" aria-label="放大"></button>
+   <i></i><button id="fit" data-icon="fit" title="适应画布（F）" aria-label="适应画布"></button>
+  </div>
+  <section id="inspector" hidden aria-label="详细信息"><button id="close" data-icon="close" aria-label="关闭详情"></button><div id="details"></div></section>
+  <footer><span id="stats"></span><span>滚轮缩放　·　拖动画布　·　点选查看详情</span></footer>
+ </main>
+</div>
+<script>
+'use strict';
+const data = __DATA__;
+__LAYOUT__
+__APP__
+</script>
+</body>
+</html>

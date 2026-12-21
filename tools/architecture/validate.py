@@ -5,7 +5,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from tools.governance.config import load_config, module_path
+from tools.governance.config import load_config, module_path, GovernanceError
+from tools.governance.features import catalog
 from tools.governance.scanner import scan_project
 
 
@@ -39,6 +40,10 @@ def validate(config: dict[str, Any], report: dict[str, Any] | None = None) -> li
     modules = config["modules"]
     validation = config["validation"]
     issues: list[str] = []
+    try:
+        catalog(config)
+    except GovernanceError as exc:
+        issues.append(str(exc))
     by_id: dict[str, dict[str, Any]] = {}
 
     for index, module in enumerate(modules):

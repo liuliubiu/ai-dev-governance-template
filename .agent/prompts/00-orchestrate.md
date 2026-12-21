@@ -1,44 +1,10 @@
-# 总入口：从一句业务需求走到已批准的提交
+# 从需求到验收
 
-收到业务需求后，按下面的顺序执行。不要跳步，不要把两个阶段合并成一次回答。
+读取 `.agent/PROTOCOL.md`。每次只推进到下一个需要用户决定的节点。任何工具和模型均使用相同的文件与命令，切换会话时先核实 Git 状态、审批与当前任务。
 
-## 阶段 0 · 分级与勘察（自动，不改代码）
-
-1. 按 `.agent/PROTOCOL.md`（正文；仓库根 `AGENTS.md` 是入口）把需求判定为 L1 / L2 / L3。L1 直接做完并汇报，不走后续阶段。
-2. L2 / L3：执行只读勘察，遵循 `.agent/prompts/01-discover-and-plan.md`。
-3. 勘察期间不修改任何业务代码、不修改 `architecture/*.yml`。
-
-## 阶段 1 · 落盘计划（自动，然后必须停下）
-
-4. 运行 `python -m tools.dev.new_plan` 创建计划，按 01 的要求把字段填满。
-5. `allowed_paths` 收紧到本次任务真实需要的范围，不要照抄默认的宽泛列表。以下三项必须保留，否则会被自己生成的文件拦住：
-   - `.agent/plans/**`
-   - `architecture/**`（图表与依赖报告）
-   - `tests/**`（如果本次要改测试）
-6. 向用户呈现计划摘要：受影响模块、预计改动文件、依赖/接口变化、风险、验收标准、明确不做的部分。
-7. **停止。**
-
-## 阶段 2 · 实施（用户批准后自动）
-
-8. 先运行 `python -m tools.dev.plan_check`。凭据无效就停下并说明原因，不要继续。
-9. 按 `.agent/prompts/02-implement-approved-plan.md` 实施。
-10. **每完成一批编辑（建议不超过 5 个文件）立即运行 `python -m tools.dev.plan_check --check-scope`。** 发现越界就停下，回到阶段 1 修订计划并重新审批。
-11. 收尾依次运行：`generate` → `validate` → `generate --check` → `plan_check --check-scope` → 项目测试。
-12. 按 `.agent/prompts/03-verify-and-report.md` 出具变更报告。
-13. **停止**，等待用户确认提交。
-
-## 阶段 3 · 提交与归档
-
-14. 用户确认后执行 `git add` 与 `git commit`。提交前 hook 会再校验一轮，失败就如实报告，不要用 `--no-verify` 绕过。
-15. 提醒用户本人运行 `python -m tools.dev.archive_plan` 归档。不要代跑。
-
-## 关于"没接编辑期门禁"的工具
-
-只有 Claude Code 通过 `.claude/settings.json` 接了编辑期拦截（`approval_gate`）。在 Cursor、Codex、WorkBuddy、DeepSeek 类工具里，**第 10 步是唯一的过程防线，必须真的执行，不能只在最后跑一次**。
-
-## 硬性禁止
-
-- 不得自行执行 `approve_plan`，不得创建、修改或伪造 `.agent/plans/approval.json`。
-- 不得为了让检查通过而修改 `architecture/modules.yml` 或直接改生成物。
-- 不得声称未实际运行过的检查已通过；不得声称不支持的语言已覆盖依赖。
-- 需要越界、加依赖或改接口时，停下来改计划，不要先改代码再补计划。
+1. 只读勘察。L1 按正文处理。L2/L3 按 01 从具体操作出发，调查功能、文件、下游与风险。
+2. 用 `python -m tools.dev.new_plan` 建计划，补齐字段，向用户展示简短的影响表与验收步骤。停下，等用户本人运行 `python -m tools.dev.approve_plan`。
+3. `python -m tools.dev.plan_check` 成功后按 02 实施。每批立即检查范围，越界停下修订计划并重新审批。
+4. 按 03 核对结果，展示地图、偏差、测试结果及用户如何体验。只暂存已审阅且属于本任务的文件，保留用户原有工作。确认暂存内容和报告一致。停下等待用户试用和验收。
+5. 用户本人运行 `python -m tools.dev.accept_changes` 后，复核验收是否仍有效，提交前执行 `python -m tools.dev.pre_commit`。失败时报告原因，不绕过。按用户授权提交，只有明确指定远端和分支并同意推送时才推送。汇报提交号与推送结果。提醒用户本人执行 `python -m tools.dev.archive_plan`。
+6. 部署另行审批，遵循受保护环境的发布流程。

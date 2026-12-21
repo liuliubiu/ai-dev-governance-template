@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,9 @@ def main() -> int:
     task_id = str(plan.get("task_id", ""))
     if task_id in {"", "NO-ACTIVE-TASK"}:
         print("There is no active task to archive.")
+        return 1
+    if not re.fullmatch(r"[\w.-]+", task_id):
+        print("Unsafe task id.")
         return 1
     expected = f"ARCHIVE {task_id}"
     print(f"Task: {task_id} — {plan.get('title', '')}")
