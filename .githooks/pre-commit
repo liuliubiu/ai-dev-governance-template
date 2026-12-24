@@ -1,5 +1,5 @@
 #!/bin/sh
-# ai-dev-governance-hook
+# ai-dev-governance-hook v2.2
 # Local commit gate. Install with: git config core.hooksPath .githooks
 #
 # 若同目录存在 pre-commit.repo（adopt.sh 链式接入时保留的原仓库钩子），先执行它，

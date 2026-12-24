@@ -3,7 +3,7 @@ import argparse
 import hashlib
 import sys
 
-from tools.dev.worktree import identity, output, save, state_path
+from tools.dev.worktree import identity, output
 
 
 def destination(remote, refs, pending=False):
@@ -19,7 +19,9 @@ def destination(remote, refs, pending=False):
         output("check-ref-format", ref)
         if ref.startswith("refs/heads/"):
             objects[ref] = None if pending else head
-        elif not pending and ref.startswith("refs/tags/"):
+        elif pending and ref.startswith("refs/tags/"):
+            objects[ref] = None
+        elif ref.startswith("refs/tags/"):
             if output("rev-parse", "--verify", ref + "^{commit}") != head:
                 raise RuntimeError("Tag must point at the reviewed commit.")
             objects[ref] = output("rev-parse", "--verify", ref)
@@ -36,6 +38,13 @@ def describe(target):
     print("推送到", target["remote"], " · ".join(target["refs"]), "地址指纹", target["url_hash"][:12])
 
 
+def post_commit_target(remote, refs, tag):
+    target = destination(remote, refs, pending=bool(tag))
+    if tag:
+        target["refs"] = {ref: None if ref == tag else target["head"] for ref in refs}
+    return target
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("remote")
@@ -44,19 +53,29 @@ def main():
     try:
         if not sys.stdin.isatty():
             raise RuntimeError("Interactive approval required.")
-        target = destination(args.remote, args.refs)
+        from tools.dev import delivery, release
+
+        delivery.require_hooks()
+        tag = release.head_tag()
+        refs = list(args.refs)
+        if tag and tag not in refs:
+            refs.append(tag)
+        release.check_refs(tag, refs)
+        target = post_commit_target(args.remote, refs, tag)
         describe(target)
         print(output("show", "--no-patch", "--format=%h %s", "HEAD"))
+        before = delivery.check_remote(target, tag)
+        print("确认后立即执行推送。", "同时创建模板附注标签 " + tag if tag else "")
         expected = "PUSH " + target["head"][:12]
         if input(f"输入 {expected} 批准上述目标，其他输入取消：").strip() != expected:
             return 1
-        if target != destination(args.remote, args.refs):
+        latest = post_commit_target(args.remote, refs, tag)
+        if target != latest:
             raise RuntimeError("Target changed. Review again.")
-        save(state_path("push"), target)
-        print("已记录推送授权，尚未推送。")
+        delivery.start(target, tag, before)
         return 0
     except (ValueError, OSError, EOFError, RuntimeError) as exc:
-        print("Push approval cancelled:", exc, file=sys.stderr)
+        print("推送授权或交付未完成：", exc, file=sys.stderr)
         return 1
 
 

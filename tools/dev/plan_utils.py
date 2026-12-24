@@ -75,7 +75,7 @@ def plan_issue(plan: dict, root: Path) -> str | None:
         return "Use letters, numbers, dots, underscores or hyphens in task_id."
     if not valid_key(plan["task_id"]):
         return "Unsafe task id."
-    if plan.get("workflow_version") and (plan["workflow_version"] != "2.1" or plan.get("test_tier") not in ("T1", "T2", "T3")):
+    if plan.get("workflow_version") and (plan["workflow_version"] not in {"2.1", "2.2"} or plan.get("test_tier") not in ("T1", "T2", "T3")):
         return "Invalid workflow version or verification tier."
     if plan.get("status") != "pending_approval":
         return "Plan status must be pending_approval before user approval."

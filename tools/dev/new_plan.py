@@ -28,7 +28,7 @@ def main() -> int:
             return 1
     data = {
         "task_id": args.id,
-        "workflow_version": "2.1",
+        "workflow_version": "2.2",
         "test_tier": args.tier,
         "title": args.title,
         "status": "pending_approval",

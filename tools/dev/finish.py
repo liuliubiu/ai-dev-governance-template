@@ -23,12 +23,14 @@ def finish():
     if target:
         remote, refs = target["remote"], list(target["refs"])
         actual = destination(remote, refs)
-        if actual != load(state_path("push")) or actual["url_hash"] != target["url_hash"]:
+        grant = load(state_path("push"))
+        grant.pop("before", None)
+        if actual != grant or actual["url_hash"] != target["url_hash"]:
             raise RuntimeError("Unverified destination. Keep the task open.")
         if output("remote", "get-url", remote) != output("remote", "get-url", "--push", remote):
             raise RuntimeError("Different read and push URLs. Verify and archive manually.")
-        result = output("ls-remote", "--refs", remote, *refs)
-        if set(result.splitlines()) != {head + "\t" + ref for ref in refs}:
+        from tools.dev.delivery import confirmed
+        if not confirmed(actual, receipt.get("tag")):
             raise RuntimeError("Remote confirmation missing. Keep the task open.")
     if read_plan()[1] != raw or reviewed_commit(receipt) != head or any(not prior_archive(p) for p in git_paths(False)):
         raise RuntimeError("Content changed while verifying delivery.")

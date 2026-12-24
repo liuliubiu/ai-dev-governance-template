@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.architecture.generate import expected_outputs
-from tools.dev import accept_changes, approve_plan, authorize_push, change_report, doctor, finish, terminal, verify
+from tools.dev import accept_changes, approve_plan, authorize_push, change_report, delivery, doctor, finish, release, terminal, verify
 from tools.dev.plan_utils import APPROVAL_PATH, PLAN_PATH, check_approval
 from tools.dev.worktree import load, output, save, state_path
 from tools.governance.config import load_config
@@ -50,7 +50,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(result.returncode != 0, fail, (args, result.stdout, result.stderr))
         return result.stderr.decode("utf8", "replace")
 
-    def repo(self):
+    def repo(self, template=False):
         self.git("init", "-b", "main")
         self.git("config", "user.email", "test@example.invalid")
         self.git("config", "user.name", "test")
@@ -58,12 +58,17 @@ class WorkflowTests(unittest.TestCase):
         self.put("architecture/modules.yml", "modules: [{id: app, path: src, responsibility: Demo}]")
         self.put("architecture/constraints.yml", "validation: {}")
         self.put("src/app.py", "a=1\n")
-        self.put("tests/test_sample.py", "import unittest\nclass Test(unittest.TestCase):\n def test_ok(self): pass\n")
+        self.put("tests/test_sample.py", "import unittest\nfrom pathlib import Path\nclass Test(unittest.TestCase):\n def test_ok(self):\n  with Path('.git/runs').open('a') as f: f.write('x')\n")
         self.put(".gitignore", ".agent/plans/**/approval.json\n.agent/reports/\narchitecture/diagrams/changes.html\n__pycache__/\n")
         self.plan = dict(task_id="TMP-1", workflow_version="2.1", test_tier="T2", status="pending_approval",
                          title="Demo", summary="change input", approved_modules=["app"], expected_features=[],
                          expected_files=["src/app.py"], downstream_impact=[], manual_checks=["check"],
                          allowed_paths=["src/**"], acceptance_criteria=["checked"])
+        if template:
+            self.put("VERSION", "2.1.0\n")
+            self.put(".agent/release.yml", "policy: template-version\n")
+            self.plan["allowed_paths"].extend(["VERSION", "CHANGELOG.md", "tools/dev/__init__.py",
+                                               "scripts/adopt.sh", "pyproject.toml"])
         save(PLAN_PATH, self.plan)
         for path, text in expected_outputs(load_config()).items():
             self.put(path, text)
@@ -85,6 +90,12 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.confirm(approve_plan.main, "APPROVE TMP-1"), 0)
         self.put("src/app.py", "a=2\n")
         self.git("add", "src")
+        if Path(".agent/release.yml").exists():
+            for name, text in {"VERSION": "2.2.0", "CHANGELOG.md": "## v2.2.0",
+                               "tools/dev/__init__.py": '__version__ = "2.2.0"',
+                               "scripts/adopt.sh": 'REF="v2.2.0"', "pyproject.toml": 'version = "2.2.0"'}.items():
+                self.put(name, text + "\n")
+                self.git("add", name)
 
     def remote(self):
         bare = self.parent / "remote.git"
@@ -100,20 +111,15 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.confirm(accept_changes.main, "cancel"), 1)
         self.assertFalse(state_path("acceptance").exists())
         self.assertEqual(self.confirm(accept_changes.main, "2", "origin", "main", "y", "ACCEPT TMP-1"), 0)
-        self.git("commit", "-qm", "reviewed")
         self.assertTrue(Path(".git/old-commit").exists())
+        self.assertEqual(Path(".git/runs").read_text(), "x")
         self.git("push", "origin", "HEAD:refs/heads/other", fail=True)
         self.git("tag", "demo")
-        self.git("push", "origin", "main", "refs/tags/demo", fail=True)
-        self.assertEqual(output("ls-remote", "--refs", "origin"), "")
-        with self.assertRaises(RuntimeError):
-            finish.finish()
-        self.git("push", "origin", "main")
+        self.git("push", "origin", "refs/tags/demo", fail=True)
         head = output("rev-parse", "HEAD")
         self.assertEqual(output("rev-parse", "refs/heads/main", root=target), head)
         self.assertEqual(Path(".git/old-hook").read_text().strip(), head)
         self.assertEqual(load(state_path("push"))["head"], head)
-        finish.finish()
         self.assertEqual(load(PLAN_PATH)["status"], "idle")
         from tools.dev.plan_check import prior_archive
         self.assertTrue(prior_archive(next(Path(".agent/plans/archive").glob("*/delivery.json")).as_posix()))
@@ -124,16 +130,87 @@ class WorkflowTests(unittest.TestCase):
         self.remote()
         self.stage()
         self.assertEqual(self.confirm(accept_changes.main, "1", "", "ACCEPT TMP-1"), 0)
-        self.git("commit", "-qm", "reviewed")
+        self.assertEqual(output("rev-list", "--count", "HEAD"), "2")
+        self.assertEqual(output("ls-remote", "--refs", "origin"), "")
         self.git("push", "origin", "main", fail=True)
         with patch.object(sys, "argv", ["authorize_push", "origin", "refs/heads/main"]):
             self.assertEqual(self.confirm(authorize_push.main, "PUSH " + output("rev-parse", "HEAD")[:12]), 0)
-        self.git("remote", "set-url", "origin", "../remote.git")
+        self.assertIn(output("rev-parse", "HEAD"), output("ls-remote", "--refs", "origin"))
+        self.git("init", "--bare", str(self.parent / "second.git"))
+        self.git("remote", "set-url", "origin", "../second.git")
         self.git("push", "origin", "main", fail=True)
         self.git("remote", "set-url", "origin", (self.parent / "remote.git").as_posix())
-        self.git("push", "origin", "main")
+        self.assertEqual(output("rev-parse", "HEAD"), output("ls-remote", "origin", "refs/heads/main").split()[0])
         finish.finish()
         self.assertEqual(load(PLAN_PATH)["status"], "pending_approval")
+
+    def test_release_recovery(self):
+        self.repo(template=True)
+        bare = self.remote()
+        base = output("rev-parse", "HEAD")
+        self.git("-C", str(bare), "fetch", Path.cwd().as_posix(), "refs/heads/main:refs/heads/main")
+        self.git("config", "branch.main.remote", "origin")
+        self.git("config", "branch.main.merge", "refs/heads/main")
+        self.stage()
+        self.assertEqual(delivery.upstream(), ("origin", "refs/heads/main"))
+        tag = "refs/tags/v" + Path("VERSION").read_text().strip()
+        self.git("-C", str(bare), "config", "receive.advertiseAtomic", "false")
+        self.assertEqual(self.confirm(accept_changes.main, "2", "y", "ACCEPT TMP-1"), 1)
+        head = output("rev-parse", "HEAD")
+        self.assertEqual(output("rev-list", "--count", "HEAD"), "2")
+        self.assertEqual(output("ls-remote", "--refs", "origin"), base + "\trefs/heads/main")
+        self.assertEqual(load(PLAN_PATH)["status"], "pending_approval")
+        self.assertEqual(output("cat-file", "-t", tag), "tag")
+        self.git("push", "origin", "main", fail=True)
+        self.git("tag", "extra")
+        self.git("push", "origin", "main", tag, "refs/tags/extra", fail=True)
+        self.git("-C", str(bare), "config", "receive.advertiseAtomic", "true")
+        self.assertEqual(self.confirm(delivery.resume, "RESUME " + head[:12]), 0)
+        self.assertEqual(output("rev-parse", "refs/heads/main", root=bare), head)
+        self.assertEqual(output("rev-parse", tag + "^{commit}", root=bare), head)
+        self.assertEqual(load(PLAN_PATH)["status"], "idle")
+        self.assertEqual(Path(".git/runs").read_text(), "x")
+        with self.assertRaises(RuntimeError):
+            delivery.resume()
+
+    def test_template_separate_release(self):
+        self.repo(template=True)
+        bare = self.remote()
+        self.stage()
+        self.assertEqual(self.confirm(accept_changes.main, "1", "", "ACCEPT TMP-1"), 0)
+        head = output("rev-parse", "HEAD")
+        self.assertEqual(output("tag", "--list"), "")
+        self.assertEqual(output("ls-remote", "--refs", "origin"), "")
+        with patch.object(sys, "argv", ["authorize_push", "origin", "refs/heads/main"]):
+            self.assertEqual(self.confirm(authorize_push.main, "cancel"), 1)
+            self.assertEqual(output("tag", "--list"), "")
+            self.assertEqual(self.confirm(authorize_push.main, "PUSH " + head[:12]), 0)
+        self.assertEqual(output("rev-parse", "refs/tags/v2.2.0^{commit}", root=bare), head)
+        self.assertEqual(output("rev-parse", "refs/heads/main", root=bare), head)
+        self.assertEqual(Path(".git/runs").read_text(), "x")
+
+    def test_version_conflict_and_content_change(self):
+        self.repo(template=True)
+        self.remote()
+        self.stage()
+        tag = release.required_tag(output("write-tree"), "HEAD")
+        self.git("tag", tag[10:])
+        self.assertEqual(self.confirm(accept_changes.main, "2", "origin", "main"), 1)
+        self.assertFalse(state_path("acceptance").exists())
+        self.put("VERSION", "2.1.0\n")
+        self.git("add", "VERSION")
+        with self.assertRaises(ValueError):
+            release.required_tag(output("write-tree"), "HEAD")
+        def changed(prompt):
+            if "立即执行" in prompt:
+                self.put("src/app.py", "a=3")
+                self.git("add", "src")
+                return "ACCEPT TMP-1"
+            return "1" if "请选择" in prompt else ""
+        with patch("sys.stdin.isatty", return_value=True), patch("builtins.input", side_effect=changed):
+            self.assertEqual(accept_changes.main(), 1)
+        self.assertEqual(output("rev-list", "--count", "HEAD"), "1")
+        self.assertFalse(state_path("acceptance").exists())
 
     def test_worktree(self):
         self.repo()
@@ -235,6 +312,9 @@ class WorkflowTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("sh") and (ROOT / "scripts/adopt.sh").exists(), "requires template & sh")
     def test_adopt(self):
         self.git("init", "-b", "main")
+        self.git("config", "user.email", "test@example.invalid")
+        self.git("config", "user.name", "test")
+        self.git("commit", "--allow-empty", "-m", "baseline")
         self.put("architecture/project.yml", "project: {name: Existing}")
         self.put(".githooks/pre-push", "#!/bin/sh\nexit 3\n")
         self.put(".githooks/pre-commit", "#!/bin/sh\nexit 4\n")
@@ -247,6 +327,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(Path(".githooks/pre-push.repo").exists())
         self.assertIn("exit 3", Path(".githooks/pre-push").read_text())
         adopt("--force")
+        self.assertFalse(Path(".agent/release.yml").exists())
         self.assertIn("Existing", Path("architecture/project.yml").read_text())
         self.assertIn("exit 3", Path(".githooks/pre-push.repo").read_text())
         self.assertIn("exit 4", Path(".githooks/pre-commit.repo").read_text())
@@ -263,5 +344,5 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(output("status", "--short", root=tree), "")
         self.put(tree / "tools/dev/doctor.py", "# project modification")
         self.git("-C", str(tree), "add", "-f", "tools/dev/doctor.py")
-        adopt("--force", fail=True)
+        adopt("--upgrade", "--from-ref", "v2.1.0", fail=True)
         self.assertEqual((tree / "tools/dev/doctor.py").read_text(), "# project modification")

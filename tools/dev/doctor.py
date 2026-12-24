@@ -33,7 +33,9 @@ def _check_hooks_path(root: Path) -> tuple[bool, str]:
 def hooks(root, enable=False):
     for name in ("pre-commit", "pre-push"):
         hook = root / ".githooks" / name
-        ok = hook.is_file() and not hook.is_symlink() and HOOK_MARKER in hook.read_text(encoding="utf8", errors="replace")
+        regular = hook.is_file() and not hook.is_symlink() and not hook.parent.is_symlink()
+        content = hook.read_text(encoding="utf8", errors="replace") if regular else ""
+        ok = HOOK_MARKER in content and "tools.dev." + name.replace("-", "_") in content
         if enable and ok:
             hook.chmod(hook.stat().st_mode | 0o111)
         yield ok and os.access(hook, os.X_OK), str(hook) + " · 治理标记与执行权限"

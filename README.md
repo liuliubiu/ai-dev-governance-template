@@ -1,12 +1,12 @@
-# AI 规范化开发体系模板 v2.1.0
+# AI 规范化开发体系模板 v2.2.0
 
-这是一个可复制到新项目中的轻量级治理模板。它不绑定某个 AI 编程产品，也不要求目标项目使用某种编程语言。
+这是一个可接入新旧项目的轻量级治理模板。它不绑定某个 AI 编程产品，也不要求目标项目使用某种编程语言。
 
 ## 先看项目能做什么
 
 用浏览器打开本地的 [项目地图](architecture/diagrams/features.html)，在顶部切换 **功能地图** 和 **项目架构**。网页包含全部图形和数据，离线可用。这里展示模板自身，接入其他项目时按 [接入指南](.agent/prompts/04-adopt-into-project.md) 重新取证。
 
-日常只需把需求交给 Agent，要求遵循 [统一流程](.agent/prompts/00-orchestrate.md)。第一次确认改什么。第二次先看报告、亲自操作，再确认这版可以提交。推送需明确远端和分支，部署另行审批。
+日常只需把需求交给 Agent，要求遵循 [统一流程](.agent/prompts/00-orchestrate.md)。第一次确认改什么。第二次看报告、亲自操作，在项目终端选择交付方式。最终确认会直接执行，无需再发消息。部署另行审批。
 
 ### 地图怎么读
 
@@ -149,9 +149,13 @@ python -m tools.dev.doctor
 
 ## 第一次使用
 
-### 1. 将模板复制到目标项目
+### 1. 让 Agent 识别项目状态
 
-推荐先把模板放入一个独立目录，检查内容后再复制到新项目根目录。不要覆盖目标项目已有的 `AGENTS.md`、`.gitignore`、Git Hooks 或 Agent 配置；应先合并已有设置。
+把下面这段发给 Agent，替换模板路径和目标路径。使用可信的完整模板仓库，Windows 可通过 Git Bash 执行 sh 命令。
+
+> 请按 <模板目录>/.agent/prompts/04-adopt-into-project.md，将治理模板接入 <项目目录>。自动识别新项目、已有项目和旧版本，保留项目配置、功能地图、审批历史和原钩子。先给我看预演和冲突，再按目标项目的审批流程实施。完成后展示地图、版本及两道 Git 钩子的实际体检结果。
+
+普通项目请通过接入脚本安装。直接复制整仓会带入模板专用发版标记和历史。首次安装见下文接入指南。仅希望在本机使用时说明 local 模式。
 
 ### 2. 配置代码扫描范围
 
@@ -226,6 +230,7 @@ Agent 执行下列入口，Windows 会打开位于这个工作树根目录的独
 | 开始开发 | `python -m tools.dev.terminal plan` | `python -m tools.dev.approve_plan` |
 | 试用后验收 | `python -m tools.dev.terminal accept` | `python -m tools.dev.accept_changes` |
 | 提交后另准推送 | `python -m tools.dev.terminal push origin refs/heads/main` | `python -m tools.dev.authorize_push origin refs/heads/main` |
+| 继续未完成的交付 | `python -m tools.dev.terminal resume` | `python -m tools.dev.delivery` |
 | 手动归档 | `python -m tools.dev.terminal archive` | `python -m tools.dev.archive_plan` |
 
 替换示例远端和目标。打开窗口不产生许可。计划审批绑定原始字节、仓库、工作树和分支。旧计划保留原校验，使用新版工具新签的凭据均检查工作树。审批历史、本机报告和 Git 目录内的授权文件不共享。
@@ -266,17 +271,28 @@ python -m tools.dev.change_report --html --brief
 
 只暂存已审阅的本次内容。执行 `python -m tools.dev.plan_check --check-scope --staged` 并展示 `git diff --cached --stat`。用户无关改动应隔离。已提交计划的原样归档副本可留在暂存区以外。
 
-试用满意后选 1 仅提交，或选 2 同时指定远端和分支。另行选择是否在成功后自动归档，最后输入 `ACCEPT 任务号`。验收只写本机记录。Agent 先执行 `python -m tools.dev.pre_commit`，核验通过后才能提交。计划、分支、父提交或暂存树变化都要重验。
+打开验收窗口后，先看提交说明、项目、分支和默认上游。以本模板为例，origin 是远端名，main 是分支。两者都可从跟踪关系读取。没有明确上游时会要求填写。
 
-组合授权只允许从验收基线生成一个匹配的单父提交，首次匹配推送时锁定提交号。单独授权可列出多个完整目标引用，包括指向当前提交的已有标签。授权与远端名、唯一推送地址指纹、工作树、分支、提交和引用集合绑定。核实待推送历史，禁止强推。额外标签、删除、地址变更、未授权目标均拒绝。没有实际更新的引用不进入 Git 提供的列表。多地址或分离读写地址应人工核实。
+| 选择 | 最终确认后的结果 |
+|---|---|
+| 1 | 仅本地提交，不创建标签 |
+| 2 | 提交并推送到展示的上游，模板自身同时发布新版本标签 |
+| 3 | 自行指定远端与分支，核实后提交并推送 |
+| 其他 | 取消本次操作 |
 
-所选交付成功后由 Agent 运行 `python -m tools.dev.finish`。仅已选择自动归档、工作区干净且提交匹配时生效。选择推送时还需远端返回相同提交号。失败保留计划，可由本人手动归档。生产部署另行授权，经受保护环境使用短期身份，验证健康和回滚点。
+按需输入 y 开启成功后归档，回车保留计划。**输入 `ACCEPT 任务编号` 会立即执行所选操作。** 窗口独立运行，不需要再唤醒 Agent。提交时 Git 钩子运行一次验证，可能耗时数分钟，请等到看到结果。验收前的测试报告和提交时的检查是两个阶段。输入或环境变化时会重新运行测试。
+
+仅提交后可另行打开推送窗口，确认后也会直接推送。授权绑定工作树、分支、提交、远端名、推送地址和完整引用。禁止附带其他标签、删除、覆盖或非快进更新。存在多个推送地址或读写地址不同时停止，须先核实仓库设置。
+
+**模板自身发版** 由 `.agent/release.yml` 启用。每次更新先在计划里定版本，修改 VERSION、tools/dev/__init__.py、pyproject.toml、scripts/adopt.sh 中的 REF、README 和 CHANGELOG。版本采用递增的 X.Y.Z。交付脚本从 Git 树读取版本，创建 vX.Y.Z 附注标签并将其与分支原子推送，核对远端分支和标签对应的提交。普通项目不继承这项规则。标签可能触发已有流水线，模板不会创建 GitHub Release 或执行部署。
+
+**如果中断**，提交前失败时保留暂存内容，解决问题后重新验收。已提交但推送或归档未完成时保留本地提交和已创建的标签。运行 `python -m tools.dev.terminal resume`，核对目标并输入提示中的恢复词。恢复不会再次提交。远端拒绝原子更新时不拆成两次推送。提交、标签或目标变动时停止并人工核对。只在所选步骤全部完成且本人同意时归档。归档会在工作区保留历史计划并重置当前任务。
 
 ## 接入已有项目
 
 ### 使用本地模板接入
 
-默认使用脚本所在模板。显式指定 `--ref` 时会拉取对应远端版本，旧版可能没有新功能。请先预演，确认冲突和目标后再安装。
+默认使用脚本所在模板。接入 Git 项目前应已有初始提交。空仓库先经本人同意建立初始基线，或用 --no-hooks 分步接入。显式指定 `--ref` 时会拉取对应远端版本，旧版可能没有新功能。请先预演，确认冲突和目标后再安装。
 
 ```sh
 # 治理文件进入目标仓库，团队共享（默认）
@@ -288,7 +304,7 @@ sh scripts/adopt.sh --target ../your-project --mode local
 # 先预演（只读，不写文件）
 sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 
-# 其他参数：--ref v2.1.0  --repo <SSH/私有地址>  --force 覆盖不同内容
+# 其他参数：--ref v2.2.0  --repo <SSH/私有地址>  --force 覆盖不同内容
 #           --no-merge-agents  --no-hook-chain  --no-hooks
 ```
 
@@ -298,7 +314,7 @@ sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 - **已有 `AGENTS.md`**（shared 模式）：在末尾追加带 `<!-- ai-dev-governance:begin/end -->` 标记的入口块，指向 `.agent/PROTOCOL.md`，原内容一字不动；重复执行不重复追加。`--no-merge-agents` 可关；local 模式不碰已跟踪文件。
 - **已有 pre-commit 或 pre-push**（shared 模式）：**链式**保留——原钩子加 .repo 后缀保留。提交先查原钩子，推送先核对许可，传给原钩子同一份更新列表。`--no-hook-chain` 可关；local 模式遇到它会预检失败（不改仓库文件）。
 - **自动接线**：结尾执行并回读验证 `git config core.hooksPath .githooks`（`--no-hooks` 可关）；目标不是 git 仓库时跳过并提示。
-- **不复制** `README.md`、模板功能清单、生成图、活动任务和审批记录；目标没有 `src/` 时才复制示例模块。
+- **不复制** `README.md`、`.agent/release.yml`、模板功能清单、生成图、活动任务和审批记录；目标没有 `src/` 时才复制示例模块。
 - `--mode local` 把本次**实际新增**的路径写进目标 `.git/info/exclude`。
 
 按 04 建图后在每棵工作树体检，检查版本、双钩子、Python 环境和架构。运行 `python -m tools.dev.doctor`。
@@ -312,6 +328,16 @@ sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 | CI 能否检查 | 能（需另加 workflow） | 不能 |
 
 ### 升级已有项目
+
+在带旧发行标签的完整模板仓库中运行。下例沿用 shared 模式，原项目是 local 则改为 local。
+
+```sh
+sh scripts/adopt.sh --target ../your-project --mode shared --upgrade --dry-run
+# 预演和目标项目审批通过后
+sh scripts/adopt.sh --target ../your-project --mode shared --upgrade
+```
+
+脚本读取目标工具版本。无标识的旧版需先查明原始版本，两个命令都补上 `--from-ref vX.Y.Z`。与旧标签一致的工具可更新，Windows 换行差异会被忽略。项目配置原样保留，工具存在本地定制时整批停止，由 Agent 比对旧版、项目版和新版逐项合并。升级不会自动删除旧文件。不要用 --force 绕开冲突。
 
 用 `git worktree list` 逐树盘点。Git 配置和 info/exclude 可能共享，但本地工具和授权不会同步。已有自定义 hooksPath 或默认钩子请先手动合并。保留现有架构配置、打包配置、忽略规则和适配文件，切勿盲用 --force。先在独立分支审查预演结果，保留原有 AGENTS、项目台账、钩子和审批历史。手动合并冲突并升级配套工具与测试，避免不同版本混用。已有任务可按原版本完结归档，或保留原计划与凭据，在新版下另做成果验收。不要修改已批准计划。旧版本已跟踪的审批凭据需要由用户先处理。确认 Git 忽略以下文件。
 
@@ -336,7 +362,7 @@ __pycache__/
 | `python -m tools.architecture.validate` | 检查模块定义、依赖约束和循环依赖 |
 | `python -m tools.dev.new_plan ...` | 创建新的待审批计划 |
 | `python -m tools.dev.approve_plan` | 由用户在终端确认计划 |
-| `python -m tools.dev.accept_changes` | 用户本人验收待提交版本 |
+| `python -m tools.dev.accept_changes` | 本人确认后执行所选交付 |
 | `python -m tools.dev.archive_plan` | 任务完成后由用户确认归档，并清空当前计划 |
 | `python -m tools.dev.plan_check` | 检查审批凭据有效性 |
 | `python -m tools.dev.plan_check --check-scope` | 检查工作区与暂存区，追加 --staged 只查暂存 |

@@ -12,3 +12,5 @@
 - `expected_dependency_changes`、`expected_interface_changes`、`risks`、`non_goals`、`acceptance_criteria` 和 `manual_checks` 写明依赖、契约、风险、非目标、测试命令、用户操作和预期结果。L3 补迁移与回滚。
 
 按正文展示计划图、范围、间接影响和体验预期，打开审批窗口后等待。
+
+模板仓库有 .agent/release.yml。每次模板更新都在计划中明确新版本，列入 VERSION、tools/dev/__init__.py、pyproject.toml、scripts/adopt.sh、README.md 和 CHANGELOG.md。普通接入项目按自身版本策略处理。

@@ -1,136 +1,106 @@
 {
-  "task_id": "GOV-002",
-  "title": "v2.1.0 人工授权、任务影响图与分级验证",
+  "task_id": "GOV-003",
+  "workflow_version": "2.1",
+  "test_tier": "T3",
+  "title": "v2.2.0 验收后自动交付、模板版本标签与项目接入",
   "status": "pending_approval",
-  "summary": "改造模板全部 P0、P1、P2。计划和交付时打开本项目的人工确认窗口，按任务显示预计、实际及差异，提交和推送分别核验权限。按风险选测试、复用有效结果、减少上下文和重复检查，改进工作树、归档与版本管理。仅限模板，不升级 ATbdx，不发布。",
+  "summary": "用户在验收窗口确认一次后，由本地脚本完成所选交付，不需要再唤醒 Agent。本模板推送时连同本次版本标签一起发布。完善提示词 04 的新项目、已有项目和旧版升级路径，检查并启用模板自身双钩子。",
   "approved_modules": [],
   "no_source": true,
   "expected_features": [
-    "plan",
-    "review",
     "delivery",
-    "explore",
-    "inspect",
-    "install"
+    "install",
+    "plan",
+    "review"
   ],
   "expected_files": [
     ".agent/plans/active.json",
     ".agent/PROTOCOL.md",
     ".agent/prompts/*.md",
     "README.md",
-    ".gitignore",
+    "CHANGELOG.md",
+    "VERSION",
     "pyproject.toml",
+    "tools/dev/*.py",
     ".githooks/pre-commit",
     ".githooks/pre-push",
     "scripts/adopt.sh",
-    "scripts/enable-git-hooks.*",
-    "tools/dev/*.py",
-    "tools/governance/*.py",
-    "tools/architecture/generate.py",
-    "tests/*.py",
+    "tests/test_workflow.py",
     "architecture/features.yml",
-    "architecture/views/*",
-    "architecture/diagrams/features.*",
+    "architecture/diagrams/features.html",
+    "architecture/diagrams/features.mmd",
     "architecture/generated/features.json",
-    "architecture/decisions/ADR-002*.md"
+    "architecture/decisions/ADR-003*.md"
   ],
   "downstream_impact": [
-    "旧项目、其他工作树和已有钩子需兼容升级，不能引入跨工作树授权。",
-    "Agent、终端和 CI 使用同一套协议和入口。未安装钩子的环境明确报告，避免误以为有保护。",
-    "归档、缓存、任务报告与基线须隔离，避免提交本机状态或泄露数据。"
+    "影响人工验收、提交和推送工作流，标签可能触发托管平台既有流水线。明确展示目标，禁止隐式授权部署。",
+    "旧版项目保留定制和既有审批记录，新项目不继承模板历史和发版策略。多工作树可能共享 Git 配置，逐树核实。"
   ],
   "manual_checks": [
-    "检查审批窗口显示正确项目和任务，试用取消流程。",
-    "打开计划和交付影响图，核对实际差异并点击一条关系追踪到代码。",
-    "审查验证用时、复用和失败说明，核对仅提交和指定目标推送的区别。使用隔离环境演示，不实际发布。"
+    "先在演示仓库体验取消和仅提交，检查不会推送。",
+    "在隔离裸远端演示确认一次后自动提交推送并核对标签和归档。确认旧版及普通项目不会意外发版。",
+    "查看 04 三种接入说明、双钩子体检和计划对照图。真实验收窗口中的推送确认将直接交付，请在试用后再确认。"
   ],
   "allowed_paths": [
     ".agent/plans/active.json",
     ".agent/PROTOCOL.md",
     ".agent/prompts/*.md",
     "README.md",
-    ".gitignore",
+    "CHANGELOG.md",
+    "VERSION",
     "pyproject.toml",
+    "tools/dev/*.py",
     ".githooks/pre-commit",
     ".githooks/pre-push",
     "scripts/adopt.sh",
-    "scripts/enable-git-hooks.*",
-    "tools/dev/*.py",
-    "tools/governance/*.py",
-    "tools/architecture/generate.py",
-    "tests/*.py",
+    "tests/test_workflow.py",
     "architecture/features.yml",
-    "architecture/views/*",
-    "architecture/diagrams/features.*",
+    "architecture/diagrams/features.html",
+    "architecture/diagrams/features.mmd",
     "architecture/generated/features.json",
-    "architecture/decisions/ADR-002*.md",
-    ".agent/plans/archive/GOV-001-20261224T033024Z/active.json",
-    ".agent/reports/**",
-    ".agent/*.yml",
-    ".agent/*.yaml",
+    "architecture/decisions/ADR-003*.md",
+    ".agent/release.yml",
+    ".agent/template*.yml",
+    ".gitignore",
+    "scripts/adopt.ps1",
+    "scripts/enable-git-hooks.*",
+    "scripts/install.*",
+    "tools/architecture/generate.py",
+    "tools/governance/features.py",
+    "tests/test_*.py",
     "architecture/verification.yml",
-    "architecture/diagrams/changes.html",
-    "tools/architecture/validate.py",
-    "scripts/*.ps1",
-    "scripts/*.sh",
-    "scripts/*.cmd",
-    ".githooks/post-commit",
-    ".githooks/post-rewrite",
-    "AGENTS.md",
-    ".claude/settings.json",
-    ".cursor/rules/00-project-governance.mdc",
-    "docs/**",
-    "tests/**",
-    "VERSION",
-    "CHANGELOG.md"
+    ".agent/reports/**",
+    "architecture/diagrams/changes.html"
   ],
   "risks": [
-    "本机同权限进程仍可绕过本地规则，钩子无法替代服务端保护。新旧授权格式不匹配时不得静默放行。",
-    "动态调用、共享文件和缺失锚点可能误判。保留待核实并展示证据。",
-    "环境变化可能导致缓存失效，未知情况重跑。终端能力因平台而异，不可交互时绝不代填。"
+    "远端拒绝原子推送、已有同名标签、网络中断或验证失败可能留下本地提交。保留可恢复状态，核实后才继续。",
+    "项目原有钩子和自定义文件可能冲突，禁止盲目覆盖。自动交付不得把旧授权、手动任务或其他工作树当成本次授权。"
   ],
   "acceptance_criteria": [
-    "隔离 Git 仓库和本地裸远端实测授权、拒绝、内容变化失效、多工作树隔离与旧钩子兼容。",
-    "计划、实际和对照图可离线打开，核实共享文件、间接影响、未动、未知和范围外修改的展示。",
-    "验证分级选择、跳过与失败分类、缓存命中与失效、计时及按需查询。归档仅在明确选择且满足条件时执行。",
-    "通过架构、生成一致性、范围和自动测试。列明未实测平台、遗留问题以及实际开销。"
+    "隔离实测取消、仅提交、自动推送、分支与标签原子发布、额外引用拒绝、版本冲突、失败恢复、试用版本变化和按选择归档。用户确认后无需再调用模型。",
+    "普通接入项目无默认标签副作用。测试新项目、首次接入、旧版升级冲突、既有钩子保留、工作树隔离及体检，报告验证次数和耗时。",
+    "执行架构校验、生成一致性、T3 全量回归、范围与暂存差异检查。交付前列出手测入口、限制与实际影响。"
   ],
   "non_goals": [
-    "不改 ATbdx、示例业务源码或远端权限，不执行真实提交、推送、打标签或部署。真实提交推送另需验收和明确授权。",
-    "不改写现有审批验收记录，不代替用户授权。不承诺本地门禁防御恶意同权限进程或精确测量未提供的模型用量。"
+    "此计划批准只授权实现、测试及模板仓库本地钩子接线。真实提交、推送和标签均须本人在交付时确认具体内容及目标。",
+    "不改 ATbdx 或其他真实项目，不重发 v2.1.0，不改业务源码、全局 Git 配置、远端权限，不创建 GitHub Release 或部署。"
   ],
   "expected_dependency_changes": [
-    "复用 Python 3.10+、PyYAML、Git 和浏览器，不引入新的必需第三方依赖或云端服务。"
+    "沿用 Git、Python 3.10+、PyYAML 及现有脚本环境，不引入后台服务或新必需依赖。"
   ],
   "expected_interface_changes": [
-    "新增终端启动、推送授权与检查、任务地图、验证及上下文查询入口。扩展可选项目配置、计划、凭据、任务摘要与历史格式，提供旧项目升级说明。"
+    "扩展交互验收与推送、版本策略、交付状态和接入检查。允许模板本仓库本地 hooksPath 配置，不更改全局设置。"
   ],
-  "created_at": "2026-12-24T03:35:19.158541+00:00",
+  "created_at": "2026-12-24T07:16:01.073456+00:00",
   "level": "L3",
-  "baseline": "main @ 788e7e4。用户已归档 GOV-001，既有归档 active.json 仅登记用于范围检查，原样保留，单独列示。禁止改写历史和人工凭据。",
-  "direct_impact": [
-    "计划和验收命令、Git 钩子、工作树接入与体检",
-    "地图与影响报告、验证调度、按需查询、归档和版本说明。无受管 src 变更，core 和 feature_demo 的归属、父子关系和依赖许可不变。"
-  ],
+  "baseline": "main @ a002976，远端 v2.1.0 指向该提交。当前仅有已归档后的空计划与 GOV-001、GOV-002 本地档案。只替换空计划，不改档案和凭据。当前模板未持久启用 hooksPath，未发现默认目录的自定义钩子。",
   "steps": [
-    "P0：计划审批与验收时在正确项目目录打开交互终端，显示工作树、分支、任务、范围和目标。由本人输入，支持取消、无桌面回退。允许只提交或明确指定目标后一并授权推送，也支持提交后单独授权。",
-    "P0：提交核验计划、仓库、工作树、分支、基线和暂存树。推送核验实际提交、远端和所有目标引用，拒绝过期或未授权目标。支持本地和共享接入、多工作树体检，保护用户原钩子和项目配置。",
-    "P0：复用离线双视图增加计划影响、实际影响和差异对照。计划期和验收期主动提供图和摘要。分开显示如期、意外、未动、间接和待核实，保留代码证据与无清单降级。",
-    "P1：对比修改前后位置，改进函数范围、共享文件、未覆盖行、删除和重命名的判定，区分允许范围与预计范围。提供按需检索入口，默认只返回相关摘要。",
-    "P1：独立于开发等级配置 T1/T2/T3 与项目测试命令，记录选择理由、耗时、环境、失败特征和跳过项。只复用环境与输入一致且有效的成功结果，旧失败不自动放行，权限和范围每次重验。限制重复读取和冗长日志。",
-    "P2：成功交付后按用户明确选择自动归档并保留可追溯记录，保留手动入口。失败或未完成时不自动归档。统一模板版本标识、安装和升级说明。更新功能清单、决策记录与 Agent 协议。",
-    "分批执行范围核对，完成后生成地图、测试、审核差异与验收报告，等用户本人试用和验收。"
+    "验收窗口展示提交说明、工作树、范围、默认上游远端与分支。无明确上游时要求选择。保留取消和仅提交，选择推送时一次展示完整目标，确认后脚本自行执行并输出结果。分开授权推送时也核对真实目标。旧授权不触发新交付。",
+    "仅对模板自身启用版本发布规则。每次变更在验收前确定新版本，同步 VERSION、工具版本、安装默认版本、包信息和变更说明。本次拟用 v2.2.0。展示并绑定版本和准确标签，使用附注标签与分支原子推送，核实远端标签指向同一提交。仅提交不发标签。拒绝重用、覆盖或擅自增加目标。普通接入项目默认不发布模板标签。",
+    "交付前后重新核对审批、范围、验收、工作树、基线、提交树、目标及钩子。通过正常 Git 钩子执行验证，避免自动交付路径的重复全量测试。失败保留进度，不自动重置、重复提交、降级推送或提前归档。成功且本人选择时归档。",
+    "再次检查现有钩子后，仅在模板仓库以 doctor --enable-hooks 配置本地 core.hooksPath=.githooks，保留原有钩子。完善 04 与接入脚本，识别全新、已有未接入和旧版项目，支持预演、冲突保护、版本核对、逐工作树体检。区分 shared/local，保护目标项目定制、任务、凭据和原钩子。",
+    "同步协议、功能清单、地图、README 和 ADR。仅用隔离 Git 仓库和本机裸远端测试真实提交推送。分批查范围并交付任务对照图。"
   ],
-  "migration": "既有任务与历史保留。当前 GOV-002 由 v2.0.0 发起，保持本任务原有合法审批检查，新任务采用新版流程。升级先预演、保存配置与钩子，逐工作树验证。",
-  "rollback": "在未发布前按本任务差异恢复工具、文档和生成物，保留用户已有归档及人工凭据。接入失败恢复原钩子和配置。旧版重新生成全局地图，过期授权不得复用。",
-  "checks": [
-    "python -m tools.dev.plan_check --check-scope",
-    "python -m tools.architecture.generate",
-    "python -m tools.architecture.validate",
-    "python -m tools.architecture.generate --check",
-    "python -m unittest discover -s tests",
-    "git diff --check",
-    "python -m tools.dev.change_report --html",
-    "python -m tools.dev.plan_check --check-scope --staged"
-  ]
+  "migration": "既有项目先按 04 只读预演，再按本项目协议确认；优先保留项目配置和任务历史。旧授权不自动升级。",
+  "rollback": "恢复工具、接入配置和生成物至此前版本，保留档案和人工凭据。若本次接线失败恢复原 hooksPath。已发布提交和标签不得自动撤销或改写。"
 }

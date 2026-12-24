@@ -192,8 +192,8 @@
           "label": "地图与操作手册",
           "module": null,
           "lines": [
-            220,
-            265
+            224,
+            270
           ]
         }
       ]
@@ -486,6 +486,17 @@
           "lines": null
         },
         {
+          "id": "release_review",
+          "role": "流程",
+          "file": ".agent/prompts/03-verify-and-report.md",
+          "label": "交付前核实版本与钩子",
+          "module": null,
+          "lines": [
+            9,
+            9
+          ]
+        },
+        {
           "id": "check_list",
           "role": "流程",
           "file": ".agent/prompts/03-verify-and-report.md",
@@ -620,8 +631,8 @@
     {
       "id": "delivery",
       "group": "每次开发",
-      "name": "验收与提交检查",
-      "purpose": "试用后可仅提交，也可指定推送分支。上线另审。",
+      "name": "验收与自动交付",
+      "purpose": "确认后自动提交或推送。模板同步发布版本标签。",
       "parts": [
         {
           "id": "trial",
@@ -638,11 +649,11 @@
           "id": "accept",
           "role": "用户",
           "file": "tools/dev/accept_changes.py",
-          "label": "记录用户验收",
+          "label": "确认版本和交付方式",
           "module": null,
           "lines": [
             51,
-            85
+            117
           ]
         },
         {
@@ -689,13 +700,13 @@
         },
         {
           "id": "submit",
-          "role": "AI",
-          "file": ".agent/prompts/00-orchestrate.md",
-          "label": "按授权提交",
+          "role": "程序",
+          "file": "tools/dev/delivery.py",
+          "label": "验收后自动提交",
           "module": null,
           "lines": [
-            9,
-            9
+            119,
+            148
           ]
         },
         {
@@ -736,8 +747,8 @@
           "label": "单独授权远端和目标",
           "module": null,
           "lines": [
-            39,
-            60
+            48,
+            79
           ]
         },
         {
@@ -747,8 +758,8 @@
           "label": "核对提交与全部推送目标",
           "module": null,
           "lines": [
-            18,
-            52
+            19,
+            62
           ]
         },
         {
@@ -759,7 +770,7 @@
           "module": null,
           "lines": [
             12,
-            35
+            37
           ]
         },
         {
@@ -769,8 +780,8 @@
           "label": "隔离仓库验证交付和拒绝",
           "module": null,
           "lines": [
-            95,
-            120
+            106,
+            126
           ]
         },
         {
@@ -783,15 +794,101 @@
             14,
             14
           ]
+        },
+        {
+          "id": "upstream",
+          "role": "程序",
+          "file": "tools/dev/delivery.py",
+          "label": "识别默认远端和分支",
+          "module": null,
+          "lines": [
+            21,
+            28
+          ]
+        },
+        {
+          "id": "release_rule",
+          "role": "配置",
+          "file": ".agent/release.yml",
+          "label": "仅模板自身随推送发布标签",
+          "whole_file": true,
+          "module": null,
+          "lines": null
+        },
+        {
+          "id": "tag_check",
+          "role": "程序",
+          "file": "tools/dev/release.py",
+          "label": "核对版本与准确标签",
+          "module": null,
+          "lines": [
+            20,
+            39
+          ]
+        },
+        {
+          "id": "publish",
+          "role": "程序",
+          "file": "tools/dev/delivery.py",
+          "label": "推送已确认的分支与标签",
+          "module": null,
+          "lines": [
+            79,
+            116
+          ]
+        },
+        {
+          "id": "published",
+          "role": "程序",
+          "file": "tools/dev/delivery.py",
+          "label": "核对远端分支与标签指向",
+          "module": null,
+          "lines": [
+            57,
+            62
+          ]
+        },
+        {
+          "id": "resume",
+          "role": "命令行",
+          "file": "tools/dev/delivery.py",
+          "label": "中断后继续原交付",
+          "module": null,
+          "lines": [
+            159,
+            175
+          ]
+        },
+        {
+          "id": "atomic_test",
+          "role": "测试",
+          "file": "tests/test_workflow.py",
+          "label": "验证原子推送失败与恢复",
+          "module": null,
+          "lines": [
+            147,
+            174
+          ]
         }
       ]
     },
     {
       "id": "install",
       "group": "首次接入与维护",
-      "name": "接入已有项目",
-      "purpose": "安装模板并建立首张地图。已接入的项目可单独体检。",
+      "name": "接入或升级项目",
+      "purpose": "识别新旧项目，保留定制，安装后逐工作树体检。",
       "parts": [
+        {
+          "id": "upgrade",
+          "role": "维护",
+          "file": "tools/dev/upgrade.py",
+          "label": "对照旧标签保护项目定制",
+          "module": null,
+          "lines": [
+            21,
+            55
+          ]
+        },
         {
           "id": "onboard",
           "role": "AI",
@@ -840,8 +937,8 @@
           "label": "doctor 安装体检",
           "module": null,
           "lines": [
-            117,
-            139
+            119,
+            141
           ]
         },
         {
@@ -894,8 +991,8 @@
           "label": "盘点真实功能并生成地图",
           "module": null,
           "lines": [
-            15,
-            15
+            25,
+            25
           ]
         },
         {
@@ -1081,13 +1178,19 @@
     },
     {
       "from": "submit",
-      "to": "push_check",
+      "to": "publish",
       "kind": "分支",
-      "evidence": "已同时授权推送时核对目标。"
+      "evidence": "选择同时推送。"
+    },
+    {
+      "from": "publish",
+      "to": "push_check",
+      "kind": "下一步",
+      "evidence": "Git 发送数据之前逐项核对许可。"
     },
     {
       "from": "push_permission",
-      "to": "push_check",
+      "to": "publish",
       "kind": "通过",
       "evidence": "单独授权成功。"
     },
@@ -1099,9 +1202,27 @@
     },
     {
       "from": "push_check",
+      "to": "published",
+      "kind": "通过",
+      "evidence": "钩子通过且推送成功。"
+    },
+    {
+      "from": "published",
       "to": "finish",
       "kind": "通过",
-      "evidence": "所有检查和实际推送均成功后核实远端。"
+      "evidence": "组合交付远端已核实。"
+    },
+    {
+      "from": "published",
+      "to": "resume",
+      "kind": "退回",
+      "evidence": "已提交但远端未确认时，由本人核对后继续。"
+    },
+    {
+      "from": "resume",
+      "to": "publish",
+      "kind": "可选",
+      "evidence": "原目标尚未交付才推送，不重复提交。"
     },
     {
       "from": "finish",
@@ -1156,6 +1277,36 @@
       "to": "result",
       "kind": "下一步",
       "evidence": "报告结果，不会自动放宽规则。"
+    },
+    {
+      "from": "accept",
+      "to": "upstream",
+      "kind": "调用",
+      "evidence": "读取当前分支的上游，允许用户改选。"
+    },
+    {
+      "from": "accept",
+      "to": "tag_check",
+      "kind": "调用",
+      "evidence": "选择推送后核实发版条件。"
+    },
+    {
+      "from": "tag_check",
+      "to": "release_rule",
+      "kind": "读取",
+      "evidence": "模板自身必须核对版本，普通项目不自动发版。"
+    },
+    {
+      "from": "atomic_test",
+      "to": "publish",
+      "kind": "验证",
+      "evidence": "隔离裸仓库验证失败保留与恢复。"
+    },
+    {
+      "from": "adopt",
+      "to": "upgrade",
+      "kind": "调用",
+      "evidence": "仅升级模式读取旧标签判断哪些工具可安全更新。"
     },
     {
       "from": "window",

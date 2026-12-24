@@ -5,11 +5,13 @@
 set -eu
 
 REPO="https://github.com/liuliubiu/ai-dev-governance-template.git"
-REF="v2.1.0"
+REF="v2.2.0"
 REMOTE=0
 TARGET="."
 MODE="shared"
 FORCE=0
+UPGRADE=0
+FROM_REF=""
 DRY=0
 MERGE_AGENTS=1
 HOOK_CHAIN=1
@@ -28,6 +30,8 @@ usage() {
   --mode local        仅本机使用：新增文件写进 .git/info/exclude，不改仓库既有文件
   --ref TAG           显式拉取远端版本，省略 --ref 与 --repo 时使用脚本所在模板
   --repo URL          从指定仓库拉取（请同时指定 --ref）
+  --upgrade           仅替换能核实与旧版相同的模板文件，发现定制则中止
+  --from-ref TAG      无旧版标识时指定本地模板仓库中的旧版标签
   --force             已存在且内容不同的文件也覆盖（先备份，失败时随事务还原）
   --dry-run           只做预检并打印将执行的动作，不写任何文件
   --no-merge-agents   已有 AGENTS.md 时不追加治理入口标记块（默认追加，仅 shared）
@@ -47,6 +51,8 @@ while [ $# -gt 0 ]; do
     --mode) MODE="${2:?--mode 需要 shared 或 local}"; shift 2 ;;
     --ref) REMOTE=1; REF="${2:?--ref 需要一个版本}"; shift 2 ;;
     --repo) REMOTE=1; REPO="${2:?--repo 需要仓库地址}"; shift 2 ;;
+    --upgrade) UPGRADE=1; shift ;;
+    --from-ref) FROM_REF="${2:?--from-ref 需要旧版标签}"; shift 2 ;;
     --force) FORCE=1; shift ;;
     --dry-run) DRY=1; shift ;;
     --no-merge-agents) MERGE_AGENTS=0; shift ;;
@@ -62,6 +68,9 @@ case "$MODE" in
   *) printf '无效的 --mode: %s（只能是 shared 或 local）\n' "$MODE" >&2; exit 2 ;;
 esac
 
+if [ "$UPGRADE" = 1 ] && [ "$FORCE" = 1 ]; then
+  printf '禁止将 --upgrade 与 --force 合并使用。\n' >&2; exit 2
+fi
 [ -d "$TARGET" ] || { printf '目标目录不存在: %s\n' "$TARGET" >&2; exit 1; }
 TARGET="$(cd "$TARGET" && pwd)"
 
@@ -159,6 +168,15 @@ check_ancestors() {
   return 0
 }
 
+same_content() {
+  if [ "$UPGRADE" = 1 ] && grep -Fxq -- "$1" "$TMP/unchanged"; then return 0; fi
+  cmp -s "$SRC/$1" "$TARGET/$1"
+}
+
+matches_previous() {
+  [ "$UPGRADE" = 1 ] && grep -Fxq -- "$1" "$TMP/previous"
+}
+
 plan_file() {
   rel="$1"
   check_ancestors "$rel" || return 0
@@ -180,15 +198,15 @@ plan_file() {
     if [ ! -f "$d" ]; then
       CONFLICT=$((CONFLICT + 1))
       printf '冲突    %s（目标路径已存在但不是普通文件，跳过）\n' "$rel"
-    elif cmp -s "$s" "$d"; then
+    elif same_content "$rel"; then
       UNCHANGED=$((UNCHANGED + 1))
-    elif [ "$FORCE" = 1 ]; then
+    elif [ "$FORCE" = 1 ] || matches_previous "$rel"; then
       OVERWRITE=$((OVERWRITE + 1))
       printf '%s\n' "$rel" >> "$TMP/plan_overwrite"
-      printf '覆盖    %s（内容不同，--force）\n' "$rel"
+      printf '更新    %s（已核对旧版或显式 --force）\n' "$rel"
     else
       CONFLICT=$((CONFLICT + 1))
-      printf '冲突    %s（已存在且不同，跳过；--force 可覆盖）\n' "$rel"
+      printf '冲突    %s（已存在且不同，请核实定制）\n' "$rel"
     fi
   else
     NEW=$((NEW + 1))
@@ -214,13 +232,12 @@ plan_agents() {
     printf '不变    AGENTS.md（已含治理入口标记块）\n'
     return 0
   fi
-  if cmp -s "$SRC/AGENTS.md" "$TARGET/AGENTS.md"; then
+  if same_content "AGENTS.md"; then
     UNCHANGED=$((UNCHANGED + 1))
     return 0
   fi
   if [ "$MODE" = "local" ]; then
-    CONFLICT=$((CONFLICT + 1))
-    printf '冲突    AGENTS.md（已有内容；local 模式不改仓库文件，会话开头让 Agent 先读 .agent/PROTOCOL.md）\n'
+    printf '保留    AGENTS.md（已有内容；local 模式不改仓库文件，会话开头让 Agent 先读 .agent/PROTOCOL.md）\n'
     return 0
   fi
   if [ "$MERGE_AGENTS" = 0 ]; then
@@ -252,19 +269,23 @@ plan_hook() {
     printf "冲突    .githooks/$hook（不是普通文件，跳过）\n"
     return 0
   fi
-  if cmp -s "$SRC/.githooks/$hook" "$d"; then
+  if same_content ".githooks/$hook"; then
     UNCHANGED=$((UNCHANGED + 1))
     return 0
   fi
   if grep -q "$HOOK_MARKER" "$d" 2>/dev/null; then
-    if [ "$FORCE" = 1 ]; then
+    if [ "$FORCE" = 1 ] || matches_previous ".githooks/$hook"; then
       OVERWRITE=$((OVERWRITE + 1))
       printf "%s\n" ".githooks/$hook" >> "$TMP/plan_overwrite"
-      printf "覆盖    .githooks/$hook（旧版治理钩子，--force）\n"
+      printf "覆盖    .githooks/$hook（核对旧版或显式 --force）\n"
     else
       CONFLICT=$((CONFLICT + 1))
-      printf "冲突    .githooks/$hook（治理钩子版本不同，跳过；--force 升级）\n"
+      printf "冲突    .githooks/$hook（治理钩子版本不同，请核实定制）\n"
     fi
+    return 0
+  fi
+  if [ "$UPGRADE" = 1 ]; then
+    printf '升级时保留自定义钩子 %s，请先合并。\n' "$hook" >> "$TMP/blocked"
     return 0
   fi
   # 仓库原有的自定义钩子
@@ -301,13 +322,38 @@ else
 fi
 [ "$SRC" != "$TARGET" ] || { printf '禁止向模板自身引入\n' >&2; exit 1; }
 
+TEMPLATE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+if [ -f "$TARGET/.agent/PROTOCOL.md" ] || [ -f "$TARGET/tools/dev/plan_check.py" ]; then
+  printf '>>> 已接入治理，检查升级路径。\n'
+  if [ "$UPGRADE" = 0 ] && [ "$DRY" = 0 ]; then
+    printf '已接入项目请先用 --upgrade --dry-run，避免混装版本。\n' >&2; exit 1
+  fi
+elif [ -z "$(find "$TARGET" -mindepth 1 -maxdepth 1 ! -name .git -print -quit)" ]; then
+  printf '>>> 新项目，先确认 Git 初始基线和示例模块。\n'
+else
+  printf '>>> 已有项目首次接入，保留项目配置和业务源码。\n'
+fi
+if [ -e "$TARGET/.git" ]; then
+  git -C "$TARGET" worktree list
+  if ! git -C "$TARGET" rev-parse --verify HEAD >/dev/null 2>&1; then
+    printf '提示：尚无 HEAD。先经本人确认建立初始基线，再启用钩子。\n'
+    if [ "$SET_HOOKS" = 1 ] && [ "$DRY" = 0 ]; then
+      printf '请先建立基线或用 --no-hooks 分步接入。\n' >&2; exit 1
+    fi
+  fi
+fi
+if [ "$UPGRADE" = 1 ]; then
+  if command -v python >/dev/null 2>&1; then py=python; else py=python3; fi
+  "$py" -B "$TEMPLATE_ROOT/tools/dev/upgrade.py" "$TARGET" "$TEMPLATE_ROOT" "$SRC" "$TMP/previous" "$FROM_REF"
+fi
+
 # 1) 目录：逐文件规划；.githooks/pre-commit 单独处理
 for dir in architecture .agent tools .githooks .cursor .claude; do
   [ -d "$SRC/$dir" ] || continue
   ( cd "$SRC" && find "$dir" -type f ) > "$TMP/list"
   while IFS= read -r rel; do
     case "$rel" in
-      .githooks/pre-commit|.githooks/pre-push|.githooks/*.repo|*/__pycache__/*|*.pyc|.agent/plans/*|.agent/reports/*|architecture/features.yml|architecture/diagrams/*|architecture/generated/*|architecture/decisions/ADR-*) continue ;;
+      .githooks/pre-commit|.githooks/pre-push|.githooks/*.repo|*/__pycache__/*|*.pyc|.agent/plans/*|.agent/reports/*|.agent/release.yml|architecture/features.yml|architecture/diagrams/*|architecture/generated/*|architecture/decisions/ADR-*) continue ;;
     esac
     plan_file "$rel"
   done < "$TMP/list"
@@ -341,7 +387,7 @@ else
 fi
 
 # 5) 示例 src：仅当目标还没有 src 目录时复制
-if [ -d "$SRC/src/core" ] && [ -d "$SRC/src/feature_demo" ] && [ ! -d "$TARGET/src" ]; then
+if [ "$UPGRADE" = 0 ] && [ -d "$SRC/src/core" ] && [ -d "$SRC/src/feature_demo" ] && [ ! -d "$TARGET/src" ]; then
   ( cd "$SRC" && find src/core src/feature_demo -type f \( -name "__init__.py" -o -name ".gitkeep" \) ) > "$TMP/list"
   while IFS= read -r rel; do
     plan_file "$rel"
@@ -387,6 +433,9 @@ if [ "$MODE" = "local" ] && [ -e "$TARGET/.git" ]; then
   if grep -Fxf "$TMP/tracked" "$TMP/plan_overwrite" "$TMP/plan_new" >/dev/null; then
     printf 'local 模式禁止写入已跟踪的文件。请手动合并。\n' >> "$TMP/blocked"
   fi
+fi
+if [ "$UPGRADE" = 1 ] && [ "$CONFLICT" -gt 0 ]; then
+  printf '发现定制或来源不明的文件，先逐项合并，禁止半套升级。\n' >> "$TMP/blocked"
 fi
 # ---------- 预检结论 ----------
 if [ -s "$TMP/blocked" ]; then
@@ -533,7 +582,7 @@ if [ "$SET_HOOKS" = 1 ]; then
     if [ "$now" = ".githooks" ]; then
       printf '>>> core.hooksPath 已设置并验证: .githooks\n'
     else
-      printf '警告：core.hooksPath 回读异常（得到: %s）\n' "$now" >&2
+      printf 'core.hooksPath 回读异常（得到: %s）\n' "$now" >&2; exit 1
     fi
   fi
 fi
@@ -550,6 +599,13 @@ for hook in pre-commit pre-push; do
   fi
 done
 
+if [ "$SET_HOOKS" = 1 ] && [ -e "$TARGET/.git" ]; then
+  for hook in pre-commit pre-push; do
+    if [ ! -x "$TARGET/.githooks/$hook" ] || ! grep -q "$HOOK_MARKER" "$TARGET/.githooks/$hook"; then
+      printf '治理钩子未正确安装 %s，回滚。\n' "$hook" >&2; exit 1
+    fi
+  done
+fi
 COMMITTED=1
 printf '\n>>> 完成：新增 %s，覆盖 %s，未变化 %s，冲突跳过 %s\n' "$NEW" "$OVERWRITE" "$UNCHANGED" "$CONFLICT"
 printf '\n后续步骤：\n'

@@ -65,6 +65,7 @@ features:
     purpose: AI 在批准范围内修改，列出实际改动和需要你试用的地方。
     parts:
       - {id: implement, role: AI, file: .agent/prompts/02-implement-approved-plan.md, label: 按批准范围修改, whole_file: true}
+      - {id: release_review, role: 流程, file: .agent/prompts/03-verify-and-report.md, label: 交付前核实版本与钩子, anchor: '6. 交付前用'}
       - {id: check_list, role: 流程, file: .agent/prompts/03-verify-and-report.md, label: 更新地图并运行检查和测试}
       - {id: scope, role: 命令行, file: tools/dev/plan_check.py, label: 检查是否越界, symbol: check_scope, anchor: 'def check_scope(', through: '    return issues'}
       - {id: compare, role: 程序, file: tools/dev/change_report.py, label: 对照修改前后的代码位置, symbol: analyze, anchor: 'def analyze(', through: 'changed - mapped'}
@@ -79,16 +80,16 @@ features:
       - {id: fingerprint, role: 程序, file: tools/dev/verify.py, label: 比对环境和输入, anchor: 'def fingerprint('}
   - id: delivery
     group: 每次开发
-    name: 验收与提交检查
-    purpose: 试用后可仅提交，也可指定推送分支。上线另审。
+    name: 验收与自动交付
+    purpose: 确认后自动提交或推送。模板同步发布版本标签。
     parts:
       - {id: trial, role: 用户, file: .agent/prompts/03-verify-and-report.md, label: 对照报告亲自试用, anchor: '为界面项目提供'}
-      - {id: accept, role: 用户, file: tools/dev/accept_changes.py, label: 记录用户验收, anchor: 'def main(', through: '已记录授权。尚未提交或推送。'}
+      - {id: accept, role: 用户, file: tools/dev/accept_changes.py, label: 确认版本和交付方式, anchor: 'def main('}
       - {id: verify, role: 程序, file: tools/dev/accept_changes.py, label: 比对验收时的版本, anchor: 'def verify(', through: 'Review and accept again.'}
       - {id: commit, role: 程序, file: tools/dev/pre_commit.py, label: 提交前复查, whole_file: true}
       - {id: suite, role: 测试, file: tools/dev/verify.py, label: Python unittest, anchor: 'suite = dict(name="治理测试"'}
       - {id: gate_test, role: 测试, file: tests/test_features.py, label: 测试失效与归档, anchor: 'def test_commit_gate_and_archive('}
-      - {id: submit, role: AI, file: .agent/prompts/00-orchestrate.md, label: 按授权提交, anchor: '按用户授权提交'}
+      - {id: submit, role: 程序, file: tools/dev/delivery.py, label: 验收后自动提交, anchor: 'def deliver('}
       - {id: history, role: 维护, file: tools/dev/archive_plan.py, label: 任务归档与记录保留, anchor: 'archive_root ='}
       - {id: archived_data, role: 存储, file: tools/dev/archive_plan.py, label: 历史计划 JSON, anchor: '(destination / "active.json").write_bytes'}
       - {id: archive, role: 命令行, file: tools/dev/archive_plan.py, label: 归档已结束的任务, whole_file: true}
@@ -97,11 +98,19 @@ features:
       - {id: finish, role: 维护, file: tools/dev/finish.py, label: 核实交付并按选择归档, anchor: 'def finish('}
       - {id: workflow_test, role: 测试, file: tests/test_workflow.py, label: 隔离仓库验证交付和拒绝, anchor: 'def test_git_delivery('}
       - {id: local_only, role: 配置, file: .gitignore, label: 排除本机报告与凭据, anchor: '/.agent/reports/'}
+      - {id: upstream, role: 程序, file: tools/dev/delivery.py, label: 识别默认远端和分支, anchor: 'def upstream('}
+      - {id: release_rule, role: 配置, file: .agent/release.yml, label: 仅模板自身随推送发布标签, whole_file: true}
+      - {id: tag_check, role: 程序, file: tools/dev/release.py, label: 核对版本与准确标签, anchor: 'def required_tag('}
+      - {id: publish, role: 程序, file: tools/dev/delivery.py, label: 推送已确认的分支与标签, anchor: 'def push('}
+      - {id: published, role: 程序, file: tools/dev/delivery.py, label: 核对远端分支与标签指向, anchor: 'def confirmed('}
+      - {id: resume, role: 命令行, file: tools/dev/delivery.py, label: 中断后继续原交付, anchor: 'def resume('}
+      - {id: atomic_test, role: 测试, file: tests/test_workflow.py, label: 验证原子推送失败与恢复, anchor: 'def test_release_recovery('}
   - id: install
     group: 首次接入与维护
-    name: 接入已有项目
-    purpose: 安装模板并建立首张地图。已接入的项目可单独体检。
+    name: 接入或升级项目
+    purpose: 识别新旧项目，保留定制，安装后逐工作树体检。
     parts:
+      - {id: upgrade, role: 维护, file: tools/dev/upgrade.py, label: 对照旧标签保护项目定制, anchor: 'def compare('}
       - {id: onboard, role: AI, file: .agent/prompts/04-adopt-into-project.md, label: 检查原项目并预演}
       - {id: runtime, role: 运行时, file: pyproject.toml, label: Python 3.10+, anchor: 'requires-python'}
       - {id: local_install, role: 部署, file: scripts/install.ps1, label: 本机安装 · 无生产发布, anchor: "'py', '-3', '-m', 'venv'", through: "'python', '-m', 'venv'"}
@@ -142,10 +151,14 @@ links:
   - {from: verify, to: trial, kind: 退回, evidence: 版本变化}
   - {from: verify, to: submit, kind: 通过, evidence: 基线、计划和暂存内容均与验收记录相符。}
   - {from: submit, to: push_permission, kind: 可选, evidence: 未预先指定推送目标时，可在提交后单独授权。}
-  - {from: submit, to: push_check, kind: 分支, evidence: 已同时授权推送时核对目标。}
-  - {from: push_permission, to: push_check, kind: 通过, evidence: 单独授权成功。}
+  - {from: submit, to: publish, kind: 分支, evidence: 选择同时推送。}
+  - {from: publish, to: push_check, kind: 下一步, evidence: Git 发送数据之前逐项核对许可。}
+  - {from: push_permission, to: publish, kind: 通过, evidence: 单独授权成功。}
   - {from: submit, to: finish, kind: 分支, evidence: 仅提交且已成功。}
-  - {from: push_check, to: finish, kind: 通过, evidence: 所有检查和实际推送均成功后核实远端。}
+  - {from: push_check, to: published, kind: 通过, evidence: 钩子通过且推送成功。}
+  - {from: published, to: finish, kind: 通过, evidence: 组合交付远端已核实。}
+  - {from: published, to: resume, kind: 退回, evidence: 已提交但远端未确认时，由本人核对后继续。}
+  - {from: resume, to: publish, kind: 可选, evidence: 原目标尚未交付才推送，不重复提交。}
   - {from: finish, to: archive, kind: 可选, evidence: 已选自动归档且交付核实成功，或本人另行手动归档。}
   - {from: onboard, to: adopt, kind: 通过, evidence: 审查冲突和备份方案，用户同意后再安装。}
   - {from: adopt, to: adapt, kind: 下一步, evidence: 按项目协议审批适配计划后再登记功能。}
@@ -156,6 +169,11 @@ links:
   - {from: scan, to: validate, kind: 下一步, evidence: 将扫描到的引用与规则进行比较。}
   - {from: validate, to: result, kind: 下一步, evidence: 报告结果，不会自动放宽规则。}
 
+  - {from: accept, to: upstream, kind: 调用, evidence: 读取当前分支的上游，允许用户改选。}
+  - {from: accept, to: tag_check, kind: 调用, evidence: 选择推送后核实发版条件。}
+  - {from: tag_check, to: release_rule, kind: 读取, evidence: 模板自身必须核对版本，普通项目不自动发版。}
+  - {from: atomic_test, to: publish, kind: 验证, evidence: 隔离裸仓库验证失败保留与恢复。}
+  - {from: adopt, to: upgrade, kind: 调用, evidence: 仅升级模式读取旧标签判断哪些工具可安全更新。}
   - {from: window, to: identity, kind: 调用, evidence: 打开终端前核实工作树目录与分支。}
   - {from: lookup, to: catalog, kind: 读取, evidence: 只打印相关功能和代码位置。}
   - {from: impact_ui, to: page, kind: 使用, evidence: 同一画布以不同颜色标出任务影响。}

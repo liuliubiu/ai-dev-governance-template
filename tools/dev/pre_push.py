@@ -3,6 +3,7 @@ import hashlib
 import sys
 
 from tools.dev.authorize_push import destination
+from tools.dev.release import check_refs, head_tag
 from tools.dev.worktree import identity, load, output, save, state_path
 
 
@@ -25,6 +26,8 @@ def check(remote, url, lines):
     accepted = load(state_path("acceptance"))
     pending = accepted.get("push")
     refs = [row[2] for row in updates]
+    tag = head_tag()
+    check_refs(tag, refs)
     actual = destination(remote, refs)
     if actual["url_hash"] != hashlib.sha256(url.encode()).hexdigest():
         raise RuntimeError("Push URL differs from configured destination.")
@@ -35,9 +38,16 @@ def check(remote, url, lines):
             if ref.startswith("refs/tags/"):
                 raise RuntimeError("Replacing an existing tag is not authorized.")
             output("merge-base", "--is-ancestor", old, obj)
+    before = permitted.pop("before", None)
     if actual == permitted:
+        if before is not None and any(old != before.get(ref, "0" * len(obj))
+                                      for _, obj, ref, old in updates):
+            raise RuntimeError("Remote state changed after authorization.")
+        if tag and output("cat-file", "-t", tag) != "tag":
+            raise RuntimeError("An annotated release tag is required.")
         return
-    if pending and pending["remote"] == remote and pending["url_hash"] == actual["url_hash"] and set(pending["refs"]) == set(refs):
+    if (not tag and not accepted.get("automatic") and pending and pending["remote"] == remote
+            and pending["url_hash"] == actual["url_hash"] and set(pending["refs"]) == set(refs)):
         head = reviewed_commit(accepted)
         binding = state_path("combined")
         bound = load(binding)

@@ -59,33 +59,61 @@ def main():
         if not sys.stdin.isatty():
             raise RuntimeError("Acceptance requires an interactive terminal.")
         print(state["context"]["root"], state["context"]["branch"], "基线", state["base"][:12])
-        print("本次验收不授权部署。推送将包含目标分支尚无的历史提交。")
-        action = input("已试用并核对报告？ 1 仅提交 / 2 提交并推送 / 其他取消：").strip()
-        target = None
-        if action == "2":
-            remote = input("远端名：").strip()
-            ref = "refs/heads/" + input("目标分支名：").strip()
-            target = destination(remote, [ref], pending=True)
-            describe(target)
-        if action in {"1", "2"}:
-            archive = input("交付成功后自动归档？输入 y 启用，回车保留手动归档：").strip() == "y"
+        from tools.dev import delivery, release
+
+        message = f"{plan['title']} ({plan['task_id']})"
+        if not message.isprintable() or len(message) > 500:
+            raise ValueError("请核实提交说明。")
+        default = delivery.upstream()
+        print("提交说明", message)
+        print("默认推送目标", "/".join([default[0], default[1][11:]]) if default else "未配置，选择推送后填写")
+        if release.present(state["tree"], release.POLICY):
+            print("模板推送时同时发布版本标签 · v" + ".".join(map(str, release.version(state["tree"]))))
+        print("1 仅提交   2 提交并推送   3 自选推送目标   其他取消")
+        print("仅在本地提交不会创建标签。推送包含已有历史，可能触发远端流水线。")
+        action = input("已试用并核对报告后请选择：").strip()
+        target, tag, before = None, None, {}
+        automatic = action in {"1", "2", "3"}
+        if automatic:
+            delivery.require_hooks()
+            if action != "1":
+                if default and action == "2":
+                    remote, ref = default
+                else:
+                    remote = input("远端名（例如 origin）：").strip()
+                    ref = "refs/heads/" + input("目标分支（例如 main）：").strip()
+                tag = release.required_tag(state["tree"], state["base"])
+                refs = [ref, tag] if tag else [ref]
+                target = destination(remote, refs, pending=True)
+                describe(target)
+                if tag:
+                    print("模板发布 · 将创建附注标签", tag[10:], "与分支一起原子推送。")
+                before = delivery.check_remote(target, tag)
+            archive = input("成功后自动归档？y 启用，回车保留当前任务：").strip().lower() == "y"
+            print("即将执行", "提交并推送" if target else "仅提交", "· 自动归档" if archive else "· 手动归档")
             expected = "ACCEPT " + plan["task_id"]
-            if input(f"输入 {expected} 确认以上选择，其他输入取消：").strip() != expected:
+            if input(f"输入 {expected} 立即执行，其他输入取消：").strip() != expected:
                 return 1
         elif action == "ACCEPT " + plan["task_id"] and not plan.get("workflow_version"):
-            archive = False  # v2.0 terminal compatibility, commit only
+            archive = False  # Legacy confirmation only records commit permission.
         else:
-            raise RuntimeError("Acceptance cancelled.")
-        if snapshot() != state or (target and destination(remote, [ref], pending=True) != target):
-            raise RuntimeError("Content or target changed during review.")
-        save(receipt_path(), {
+            print("已取消，没有提交或推送。")
+            return 1
+        if snapshot() != state or (target and destination(remote, refs, pending=True) != target):
+            raise RuntimeError("验收期间内容或目标已变更。")
+        receipt = {
             "snapshot": state, "accepted_at": datetime.now(timezone.utc).isoformat(),
-            "push": target, "archive": archive,
-        })
-        print("已记录授权。尚未提交或推送。")
+            "push": target, "archive": archive, "message": message, "automatic": automatic, "tag": tag,
+        }
+        save(receipt_path(), receipt)
+        if automatic:
+            delivery.start(target, tag, before, receipt)
+        else:
+            print("旧版确认词只记录提交许可，尚未提交。")
         return 0
     except (RuntimeError, ValueError, OSError, EOFError) as exc:
-        print(f"Acceptance failed: {exc}", file=sys.stderr)
+        print("验收或交付未完成", exc, file=sys.stderr)
+        print("如已提交，核对结果后可用 python -m tools.dev.terminal resume 继续。", file=sys.stderr)
         return 1
 
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from tools.dev.worktree import identity
 
 ACTIONS = {"plan": "approve_plan", "accept": "accept_changes", "archive": "archive_plan",
-           "push": "authorize_push"}
+           "push": "authorize_push", "resume": "delivery"}
 
 
 def launch(action, extra, preview=False):
@@ -54,7 +54,7 @@ def launch(action, extra, preview=False):
     else:
         print("请本人在交互终端运行：cd " + shlex.quote(str(root)) + " && " + shlex.join(args))
         return 1
-    print("已请求打开用户终端。窗口启动不代表批准，请在确认后重新核验。")
+    print("已请求打开用户终端。本人确认后执行所选操作，勿重复提交或推送。")
     return 0
 
 
