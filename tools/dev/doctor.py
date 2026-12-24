@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import argparse
+import os
 import subprocess
+
+from tools.dev import __version__
+from tools.dev.worktree import output
 from pathlib import Path
 
 OK = "[ok]  "
@@ -21,18 +26,58 @@ def _check_hooks_path(root: Path) -> tuple[bool, str]:
     if value == ".githooks":
         return True, "core.hooksPath = .githooks"
     if value:
-        return False, f"core.hooksPath = {value}（应为 .githooks；运行: git config core.hooksPath .githooks）"
-    return False, "core.hooksPath 未设置（运行: git config core.hooksPath .githooks）"
+        return False, f"core.hooksPath = {value}，请先合并现有钩子。"
+    return False, "core.hooksPath 未设置，检查现有钩子后运行 python -m tools.dev.doctor --enable-hooks"
 
 
-def _check_hook_file(root: Path) -> tuple[bool, str]:
-    hook = root / ".githooks" / "pre-commit"
-    if not hook.is_file():
-        return False, "缺少 .githooks/pre-commit（重新引入模板或手动恢复）"
-    text = hook.read_text(encoding="utf-8", errors="replace")
-    if HOOK_MARKER not in text:
-        return False, ".githooks/pre-commit 不是治理钩子版本（未含标记 ai-dev-governance-hook）"
-    return True, ".githooks/pre-commit 已安装（含治理标记）"
+def hooks(root, enable=False):
+    for name in ("pre-commit", "pre-push"):
+        hook = root / ".githooks" / name
+        ok = hook.is_file() and not hook.is_symlink() and HOOK_MARKER in hook.read_text(encoding="utf8", errors="replace")
+        if enable and ok:
+            hook.chmod(hook.stat().st_mode | 0o111)
+        yield ok and os.access(hook, os.X_OK), str(hook) + " · 治理标记与执行权限"
+
+
+def enable_hooks(root):
+    if Path(output("rev-parse", "--show-toplevel")).resolve() != root:
+        raise RuntimeError("请从项目根目录启用。")
+    configured = subprocess.run(["git", "config", "--get", "core.hooksPath"], capture_output=True)
+    if configured.returncode == 0:
+        if configured.stdout.strip() != b".githooks":
+            raise RuntimeError("请先合并原 core.hooksPath。")
+    elif configured.returncode == 1:
+        default = Path(output("rev-parse", "--path-format=absolute", "--git-path", "hooks"))
+        if any(p.is_file() and not p.name.endswith(".sample") and os.access(p, os.X_OK) for p in default.glob("*")):
+            raise RuntimeError("请先合并原 Git 钩子。")
+    else:
+        raise RuntimeError("无法核实 Git 配置。")
+    if (root / ".githooks").is_symlink() or not all(ok for ok, _ in hooks(root, enable=True)):
+        raise RuntimeError("请先安装两项治理钩子并保留原钩子。")
+    output("config", "--local", "core.hooksPath", ".githooks")
+    print("已配置 .githooks。请运行 doctor 核实各工作树。")
+
+
+def worktrees(root):
+    for field in output("worktree", "list", "--porcelain", "-z", root=root).split("\0"):
+        if not field.startswith("worktree "):
+            continue
+        path = Path(field[9:]).resolve()
+        if path == root:
+            continue
+        if not path.is_dir():
+            yield False, f"{path} · 工作树不可用，请检查 git worktree list"
+            continue
+        ok, msg = _check_hooks_path(path)
+        yield ok, f"{path} · {msg}"
+        yield from hooks(path)
+        marker = path / "tools/dev/__init__.py"
+        if marker.is_file():
+            yield f'__version__ = "{__version__}"' in marker.read_text(encoding="utf8"), f"{path} · 版本 v{__version__}"
+        required = (".agent/PROTOCOL.md", "tools/dev/__init__.py", "tools/dev/pre_commit.py", "tools/dev/pre_push.py",
+                    ".agent/plans/active.json", "architecture/project.yml")
+        missing = [p for p in required if not (path / p).is_file()]
+        yield not missing, f"{path} · 逐树安装并运行 doctor，缺失 " + (", ".join(missing) or "无")
 
 
 def _check_architecture(root: Path) -> list[tuple[bool, str]]:
@@ -54,7 +99,7 @@ def _check_architecture(root: Path) -> list[tuple[bool, str]]:
                 f"architecture.validate 通过（{len(config['modules'])} 模块，"
                 f"{report['scanned_files']} 文件，{len(report['detected_edges'])} 依赖边）",
             ))
-        outputs = expected_outputs(config)
+        outputs = expected_outputs(config, report)
         stale = [
             rel for rel, content in outputs.items()
             if not (root / rel).is_file() or (root / rel).read_text(encoding="utf-8") != content
@@ -73,7 +118,11 @@ def run_doctor(root: Path | None = None) -> list[tuple[bool, str]]:
     root = (root or Path.cwd()).resolve()
     results: list[tuple[bool, str]] = []
     results.append(_check_hooks_path(root))
-    results.append(_check_hook_file(root))
+    results.extend(hooks(root))
+    try:
+        results.extend(worktrees(root))
+    except (RuntimeError, OSError) as exc:
+        results.append((False, str(exc)))
 
     try:
         import yaml  # noqa: F401
@@ -91,6 +140,16 @@ def run_doctor(root: Path | None = None) -> list[tuple[bool, str]]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--enable-hooks", action="store_true")
+    if parser.parse_args().enable_hooks:
+        try:
+            enable_hooks(Path.cwd().resolve())
+            return 0
+        except (RuntimeError, OSError) as exc:
+            print(exc)
+            return 1
+    print(f"模板 v{__version__}")
     results = run_doctor(Path.cwd())
     failed = 0
     for ok, message in results:

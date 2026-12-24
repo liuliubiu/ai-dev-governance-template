@@ -1,4 +1,4 @@
-# AI 规范化开发体系模板
+# AI 规范化开发体系模板 v2.1.0
 
 这是一个可复制到新项目中的轻量级治理模板。它不绑定某个 AI 编程产品，也不要求目标项目使用某种编程语言。
 
@@ -70,7 +70,9 @@ src/feature_demo/                 # 示例模块（可被 import feature_demo）
 tools/governance/                 # 配置、扫描、图生成和校验核心
 tools/architecture/               # CLI 入口
 tools/dev/                        # 计划审批、Hooks、提交检查
-.githooks/pre-commit              # Git 提交前门禁
+.githooks/pre-commit              # 提交检查
+.githooks/pre-push                # 逐项核对推送目标
+.agent/reports/                   # 本机任务图、报告和计时
 tests/                            # 标准库 unittest 测试
 ```
 
@@ -111,7 +113,8 @@ git init
 # 先建立初始基线提交，再启用提交门禁：
 git add .
 git commit -m "chore: bootstrap governance template"
-git config core.hooksPath .githooks
+python -m tools.dev.doctor --enable-hooks
+python -m tools.dev.doctor
 ```
 
 如果 PowerShell 不允许激活虚拟环境，可以直接执行：
@@ -138,8 +141,8 @@ git init
 # 先建立初始基线提交，再启用提交门禁：
 git add .
 git commit -m "chore: bootstrap governance template"
-git config core.hooksPath .githooks
-chmod +x .githooks/pre-commit
+python -m tools.dev.doctor --enable-hooks
+python -m tools.dev.doctor
 ```
 
 如果项目已经有 Git 历史，不要重新 `git init` 或盲目提交所有文件；先审查并提交模板基线，再启用 Hook。
@@ -209,37 +212,65 @@ python -m tools.architecture.validate
 ### 5. 建立一个开发计划
 
 ```bash
-python -m tools.dev.new_plan --id TASK-001 --title "增加数据导入功能" --module core --module feature_demo
+python -m tools.dev.new_plan --id TASK-001 --title "增加数据导入功能" --module core --module feature_demo --tier T2
 ```
 
 也可用 `python -m tools.dev.new_plan --id TASK-002 --title "更新验收说明" --no-source --feature delivery`。按 [计划清单](.agent/prompts/01-discover-and-plan.md) 补全。预计文件用于核对，允许路径限制范围。每批修改都要检查新增、未暂存和已暂存内容。
 
-### 6. 批准计划
+### 6. 在项目窗口中确认
 
-用户本人审阅并运行 `python -m tools.dev.approve_plan`，照提示输入确认词。审批与计划原始字节绑定。修改计划后需重新批准。不要提交任何审批凭据。
+Agent 执行下列入口，Windows 会打开位于这个工作树根目录的独立控制台。用户只需对照任务、分支、影响图和范围，输入确认词，其他输入取消。macOS 使用 Terminal，Linux 尝试 x-terminal-emulator。无桌面或启动失败时由本人在项目根目录手动执行右列命令。加 `--preview` 可只查看启动参数。
 
-### 7. 修改后核对
+| 时机 | Agent 打开窗口 | 无窗口时本人运行 |
+|---|---|---|
+| 开始开发 | `python -m tools.dev.terminal plan` | `python -m tools.dev.approve_plan` |
+| 试用后验收 | `python -m tools.dev.terminal accept` | `python -m tools.dev.accept_changes` |
+| 提交后另准推送 | `python -m tools.dev.terminal push origin refs/heads/main` | `python -m tools.dev.authorize_push origin refs/heads/main` |
+| 手动归档 | `python -m tools.dev.terminal archive` | `python -m tools.dev.archive_plan` |
 
-```bash
+替换示例远端和目标。打开窗口不产生许可。计划审批绑定原始字节、仓库、工作树和分支。旧计划保留原校验，使用新版工具新签的凭据均检查工作树。审批历史、本机报告和 Git 目录内的授权文件不共享。
+
+### 7. 先看预计，再对照实际
+
+```sh
+python -m tools.dev.context 查询词 --limit 6
+python -m tools.dev.change_report --planned --html --brief
+# 本人批准并完成开发后
 python -m tools.architecture.generate
-python -m tools.architecture.validate
-python -m tools.architecture.generate --check
 python -m tools.dev.plan_check --check-scope
-python -m unittest discover -s tests -v
-python -m tools.dev.change_report --html
+python -m tools.dev.verify
+python -m tools.dev.change_report --html --brief
 ```
 
-按项目运行实际测试。报告可重复添加 `--test-result "命令与实际结果"`，标明提供者记录。打开本地 `architecture/diagrams/changes.html` 查看当前功能标记。它是一次性快照，需重新运行报告刷新，不参与生成物一致性检查。已删除的功能看文字报告。只有旧版计划时显示实际发现，不补造预计结果。
+打开 `.agent/reports/<任务号>/planned-impact.html` 或 `impact-diff.html`。后一页可切换计划、实际、对照，按“仅实改”过滤。点击功能看文件、行号和修改前位置。右上角可看完整报告。原入口 `architecture/diagrams/changes.html` 也会刷新。交付报告可反复加 `--test-result "命令及实测结果"`。计划页独立保存当时的地图，交付页在当前结构上标记原计划。
 
-报告对照 HEAD 与工作区，用旧索引和当前清单定位变更。共享文件未命中登记区间时提示待核实。相邻功能只是可能波及的线索。二进制、动态调用、仅本机保存的索引和不完整的清单需要人工补充。不要把全部 Git 差异都归因于本次任务。
+蓝色表示预计，绿色表示实际或如期，红色表示计划外命中，灰色表示预计未动，橙色表示可能波及，紫色表示待核实。一个功能可同时需核实和可能波及，详情保留两项。未预期和越界分别按 expected_files 与 allowed_paths 核对。差异以 HEAD 和工作区为准，暂存后确认没有残留编辑。旧索引追踪删除和移动前的位置，local 模式在计划阶段保存本机快照。无清单时按模块和文件核对。共享文件只凭文件名不判定功能变动。范围不清时查看 impact-diff.json 的 gaps，结合代码验证。
 
-### 8. 试用、验收和提交
+#### 测试成本
 
-Agent 分文件审阅、只暂存任务内容，运行 `python -m tools.dev.plan_check --check-scope --staged`，展示暂存差异与用户手测清单。验收要求没有其他未暂存和未跟踪的工作文件，避免把试用结果错误地对应到另一份代码。遇到其他工作先隔离任务，不清理用户文件。
+审批等级 L1–L3 和验证等级 T1–T3 独立。先审核 [项目配置](architecture/verification.yml) 中的本地命令，再执行。分级仅控制自动测试，人工试用、架构校验和权限核对仍需执行。
 
-用户试用满意后在交互终端执行 `python -m tools.dev.accept_changes`，按提示输入 `ACCEPT 任务编号`。此命令只记录许可。Agent 执行 `python -m tools.dev.pre_commit` 后按授权提交。Git 钩子再次校验计划、基线与暂存树。推送须说明远端与分支。用户本人执行 `python -m tools.dev.archive_plan` 归档。
+| 等级 | 适用 | 自动选择 |
+|---|---|---|
+| T1 | 样式、文案 | 治理基础测试、匹配的轻量命令 |
+| T2 | 局部行为 | 再加入匹配的业务与集成测试 |
+| T3 | 权限、迁移、核心流程 | 不按范围筛掉检查，运行完整 unittest 和配置的回归 |
 
-生产发布走单独的受保护环境，采用短期身份、最小权限与可追踪构建版本。先验证测试环境和数据回滚能力，再批准生产环境，检查健康状态。失败按预案停止推广并恢复已验证版本。模板只提供流程，未绑定部署平台。
+配置中的 files 和 features 任一命中即可。缺失清单时保守运行功能检查。工具、钩子、迁移和 full_on 路径自动加严。旧计划默认 T3。无配置时保留完整 unittest，需要另列目标项目的真实检查。用 `--tier T3` 临时加严，不能下调计划等级。
+
+`verification.json` 和 `timing.json` 记录选择原因、环境与秒数。默认只显示摘要，排错可加 `--verbose` 在本机查看最后一段输出。可在干净基线上明确执行 `python -m tools.dev.verify --record-baseline` 记录失败。对比命令、环境、退出码与输出特征，已知失败仍会阻止提交。环境异常先排除，修复后重新验证。
+
+缓存仅适用于显式启用且输入明确的成功测试，最长一小时。指纹包含工作树、HEAD、计划、等级、工具环境、命令、配置、Git 可见文件内容和声明的额外文件与环境变量。外部数据库、网络、依赖环境难以穷举时关闭复用或用 `--fresh` 重跑。脚本本地计算不调用模型。Agent 优先查看摘要和相关证据，避免反复读取整页 HTML 和测试日志。
+
+### 8. 验收、提交和推送
+
+只暂存已审阅的本次内容。执行 `python -m tools.dev.plan_check --check-scope --staged` 并展示 `git diff --cached --stat`。用户无关改动应隔离。已提交计划的原样归档副本可留在暂存区以外。
+
+试用满意后选 1 仅提交，或选 2 同时指定远端和分支。另行选择是否在成功后自动归档，最后输入 `ACCEPT 任务号`。验收只写本机记录。Agent 先执行 `python -m tools.dev.pre_commit`，核验通过后才能提交。计划、分支、父提交或暂存树变化都要重验。
+
+组合授权只允许从验收基线生成一个匹配的单父提交，首次匹配推送时锁定提交号。单独授权可列出多个完整目标引用，包括指向当前提交的已有标签。授权与远端名、唯一推送地址指纹、工作树、分支、提交和引用集合绑定。核实待推送历史，禁止强推。额外标签、删除、地址变更、未授权目标均拒绝。没有实际更新的引用不进入 Git 提供的列表。多地址或分离读写地址应人工核实。
+
+所选交付成功后由 Agent 运行 `python -m tools.dev.finish`。仅已选择自动归档、工作区干净且提交匹配时生效。选择推送时还需远端返回相同提交号。失败保留计划，可由本人手动归档。生产部署另行授权，经受保护环境使用短期身份，验证健康和回滚点。
 
 ## 接入已有项目
 
@@ -257,7 +288,7 @@ sh scripts/adopt.sh --target ../your-project --mode local
 # 先预演（只读，不写文件）
 sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 
-# 其他参数：--ref v1.2.0  --repo <SSH/私有地址>  --force 覆盖不同内容
+# 其他参数：--ref v2.1.0  --repo <SSH/私有地址>  --force 覆盖不同内容
 #           --no-merge-agents  --no-hook-chain  --no-hooks
 ```
 
@@ -265,12 +296,12 @@ sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 
 - **不覆盖**已存在且内容不同的文件，列为“冲突”；`--force` 才覆盖（覆盖前备份，随事务回滚）。
 - **已有 `AGENTS.md`**（shared 模式）：在末尾追加带 `<!-- ai-dev-governance:begin/end -->` 标记的入口块，指向 `.agent/PROTOCOL.md`，原内容一字不动；重复执行不重复追加。`--no-merge-agents` 可关；local 模式不碰已跟踪文件。
-- **已有 `.githooks/pre-commit`**（shared 模式）：**链式**保留——原钩子改名为 `pre-commit.repo`，治理钩子会先执行它，再跑治理检查。`--no-hook-chain` 可关；local 模式遇到它会预检失败（不改仓库文件）。
+- **已有 pre-commit 或 pre-push**（shared 模式）：**链式**保留——原钩子加 .repo 后缀保留。提交先查原钩子，推送先核对许可，传给原钩子同一份更新列表。`--no-hook-chain` 可关；local 模式遇到它会预检失败（不改仓库文件）。
 - **自动接线**：结尾执行并回读验证 `git config core.hooksPath .githooks`（`--no-hooks` 可关）；目标不是 git 仓库时跳过并提示。
 - **不复制** `README.md`、模板功能清单、生成图、活动任务和审批记录；目标没有 `src/` 时才复制示例模块。
 - `--mode local` 把本次**实际新增**的路径写进目标 `.git/info/exclude`。
 
-按 04 建图后体检（5 项：hooksPath、钩子版本、PyYAML、validate、生成物一致性）：`python -m tools.dev.doctor`。
+按 04 建图后在每棵工作树体检，检查版本、双钩子、Python 环境和架构。运行 `python -m tools.dev.doctor`。
 
 | | `--mode shared` | `--mode local` |
 |---|---|---|
@@ -282,11 +313,12 @@ sh scripts/adopt.sh --target ../your-project --mode shared --dry-run
 
 ### 升级已有项目
 
-先在独立分支审查预演结果，保留原有 AGENTS、项目台账、钩子和审批历史。手动合并冲突并升级配套工具与测试，避免不同版本混用。已有任务可按原版本完结归档，或保留原计划与凭据，在新版下另做成果验收。不要修改已批准计划。旧版本已跟踪的审批凭据需要由用户先处理。确认 Git 忽略以下文件。
+用 `git worktree list` 逐树盘点。Git 配置和 info/exclude 可能共享，但本地工具和授权不会同步。已有自定义 hooksPath 或默认钩子请先手动合并。保留现有架构配置、打包配置、忽略规则和适配文件，切勿盲用 --force。先在独立分支审查预演结果，保留原有 AGENTS、项目台账、钩子和审批历史。手动合并冲突并升级配套工具与测试，避免不同版本混用。已有任务可按原版本完结归档，或保留原计划与凭据，在新版下另做成果验收。不要修改已批准计划。旧版本已跟踪的审批凭据需要由用户先处理。确认 Git 忽略以下文件。
 
 ```gitignore
 .agent/plans/**/approval.json
 /architecture/diagrams/changes.html
+/.agent/reports/
 __pycache__/
 ```
 
@@ -330,7 +362,7 @@ __pycache__/
 
 - `.agent/PROTOCOL.md` 是规则正文（唯一权威来源）；根 `AGENTS.md` 是入口，`.cursor/rules/` 与 `.claude/settings.json` 只做适配，不维护第二套冲突规范。
 - `approval.json` 是用户审批凭据，Agent 不得创建、编辑或删除。
-- 任务完成并提交后，由用户运行 `python -m tools.dev.archive_plan` 归档当前计划，之后再创建下一项任务。
+- 任务交付后，如未自动归档，由用户运行 `python -m tools.dev.archive_plan` 归档当前计划，之后再创建下一项任务。
 - 若需求超出批准模块，先停下来更新计划并重新审批。
 - `generate.py` 只生成图和扫描报告；它不会自动修改 `modules.yml` 以“吞掉”违规依赖。
 - 发现违规依赖时，先检查代码设计；确实需要架构变更时，先修改计划并取得重新审批。

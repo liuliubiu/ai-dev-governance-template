@@ -11,6 +11,7 @@ from tools.dev.plan_utils import PLAN_PATH
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create a fresh pending development plan")
     parser.add_argument("--id", required=True, help="Task ID, e.g. TASK-2026-001")
+    parser.add_argument("--tier", choices=["T1", "T2", "T3"], default="T2")
     parser.add_argument("--title", required=True)
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument("--module", action="append", dest="modules", help="Repeat for each source module")
@@ -27,6 +28,8 @@ def main() -> int:
             return 1
     data = {
         "task_id": args.id,
+        "workflow_version": "2.1",
+        "test_tier": args.tier,
         "title": args.title,
         "status": "pending_approval",
         "summary": "Describe the business requirement and proposed implementation.",

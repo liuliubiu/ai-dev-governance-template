@@ -1,5 +1,4 @@
 #!/usr/bin/env sh
 set -eu
-git config core.hooksPath .githooks
-chmod +x .githooks/pre-commit
-printf 'Git hooks enabled. Verify with: git config --get core.hooksPath\n'
+if command -v python >/dev/null 2>&1; then exec python -m tools.dev.doctor --enable-hooks; fi
+exec python3 -m tools.dev.doctor --enable-hooks

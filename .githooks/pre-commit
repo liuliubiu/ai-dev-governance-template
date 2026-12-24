@@ -6,7 +6,9 @@
 # 失败同样阻断提交，避免覆盖团队原有门禁。
 HOOK_DIR=$(dirname "$0")
 if [ -f "$HOOK_DIR/pre-commit.repo" ]; then
-  if ! sh "$HOOK_DIR/pre-commit.repo"; then
+  old="$HOOK_DIR/pre-commit.repo"
+  run_old() { if [ -x "$old" ]; then "$old"; else sh "$old"; fi; }
+  if ! run_old; then
     echo "Repository pre-commit hook failed; commit blocked." >&2
     exit 1
   fi

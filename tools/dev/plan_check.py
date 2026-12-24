@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -25,6 +27,29 @@ def names(*args: str) -> set[str]:
 
 def unstaged_paths() -> set[str]:
     return names("diff", "--no-renames", "--name-only", "-z") | names("ls-files", "--others", "--exclude-standard", "-z")
+
+
+def prior_archive(path):
+    """An untracked, unchanged copy of a committed plan can remain outside the index."""
+    if re.fullmatch(r"\.agent/plans/archive/[\w.-]+-\d{8}T\d{6}Z/delivery\.json", path):
+        try:
+            metadata = json.loads(Path(path).read_text(encoding="utf8"))
+            commit = metadata["commit"]
+            if set(metadata) != {"commit"}:
+                return False
+            archived = str(Path(path).with_name("active.json").as_posix())
+            return (not Path(path).is_symlink() and not git("ls-files", "--", path)
+                    and re.fullmatch(r"[0-9a-f]{40,64}", commit)
+                    and json.loads(git("show", commit + ":.agent/plans/active.json"))
+                    == json.loads(Path(archived).read_bytes()) and prior_archive(archived))
+        except (OSError, ValueError, KeyError, RuntimeError, TypeError):
+            return False
+    if not re.fullmatch(r"\.agent/plans/archive/[\w.-]+-\d{8}T\d{6}Z/active\.json", path):
+        return False
+    if Path(path).is_symlink() or not Path(path).is_file() or git("ls-files", "--", path):
+        return False
+    blob = git("hash-object", "--", path).decode().strip()
+    return bool(git("log", "-1", "--format=%H", "--find-object=" + blob, "HEAD", "--", ".agent/plans/active.json"))
 
 
 def git_paths(staged: bool) -> list[str]:
@@ -52,7 +77,8 @@ def private_receipt(path: str) -> bool:
 
 def managed(paths: list[str]) -> bool:
     # Archiving an already committed task must not require a new plan.
-    if not paths or all(p == ".agent/plans/active.json" or p.startswith(".agent/plans/archive/") for p in paths):
+    if not paths or all(p == ".agent/plans/active.json" or re.fullmatch(
+            r"\.agent/plans/archive/[\w.-]+/(?:active|delivery)\.json", p) for p in paths):
         return False
     plan, _ = read_plan()
     if plan.get("task_id") != "NO-ACTIVE-TASK":
@@ -61,8 +87,8 @@ def managed(paths: list[str]) -> bool:
 
 
 def check_scope(paths: list[str], staged: bool = False) -> list[str]:
-    if staged and any(private_receipt(p) for p in paths):
-        return ["Do not commit approval receipts. Remove them from the index."]
+    if staged and any(private_receipt(p) or p.startswith(".agent/reports/") or p == "architecture/diagrams/changes.html" for p in paths):
+        return ["Do not commit approval receipts or local reports. Remove them from the index."]
     paths = [p for p in paths if not private_receipt(p)]
     if not managed(paths):
         return []
@@ -77,6 +103,8 @@ def check_scope(paths: list[str], staged: bool = False) -> list[str]:
     approved = set(plan["approved_modules"])
     issues = []
     for path in paths:
+        if not staged and prior_archive(path):
+            continue
         if not path_allowed(path, plan["allowed_paths"]):
             issues.append(f"Changed path is outside plan.allowed_paths: {path}")
         if Path(path).suffix.lower() not in extensions or not any(

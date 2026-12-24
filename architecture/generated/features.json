@@ -15,8 +15,8 @@
           "symbol": "catalog",
           "module": null,
           "lines": [
-            57,
-            121
+            80,
+            146
           ]
         },
         {
@@ -27,8 +27,8 @@
           "symbol": "features.html",
           "module": null,
           "lines": [
-            50,
-            50
+            51,
+            51
           ]
         },
         {
@@ -37,6 +37,7 @@
           "file": "architecture/views/map.html",
           "label": "HTML · CSS · JavaScript",
           "symbol": "离线单页",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
@@ -49,7 +50,7 @@
           "module": null,
           "lines": [
             80,
-            80
+            120
           ]
         },
         {
@@ -57,6 +58,7 @@
           "role": "配置",
           "file": "architecture/views/map.css",
           "label": "画布样式与关系配色",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
@@ -68,8 +70,8 @@
           "symbol": "draw",
           "module": null,
           "lines": [
-            237,
-            259
+            278,
+            300
           ]
         },
         {
@@ -101,8 +103,8 @@
           "label": "生成离线地图",
           "module": null,
           "lines": [
-            234,
-            244
+            259,
+            269
           ]
         },
         {
@@ -123,8 +125,8 @@
           "label": "按职责汇总项目架构",
           "module": null,
           "lines": [
-            183,
-            196
+            208,
+            221
           ]
         },
         {
@@ -136,7 +138,7 @@
           "module": null,
           "lines": [
             12,
-            21
+            22
           ]
         },
         {
@@ -158,7 +160,40 @@
           "module": null,
           "lines": [
             92,
-            92
+            102
+          ]
+        },
+        {
+          "id": "lookup",
+          "role": "命令行",
+          "file": "tools/dev/context.py",
+          "label": "按关键词查功能和检查建议",
+          "module": null,
+          "lines": [
+            9,
+            36
+          ]
+        },
+        {
+          "id": "impact_ui",
+          "role": "前端",
+          "file": "architecture/views/map.js",
+          "label": "切换计划、实际和差异",
+          "module": null,
+          "lines": [
+            50,
+            64
+          ]
+        },
+        {
+          "id": "usage",
+          "role": "文件",
+          "file": "README.md",
+          "label": "地图与操作手册",
+          "module": null,
+          "lines": [
+            220,
+            265
           ]
         }
       ]
@@ -193,7 +228,7 @@
           "module": null,
           "lines": [
             204,
-            204
+            294
           ]
         },
         {
@@ -204,7 +239,7 @@
           "module": null,
           "lines": [
             125,
-            125
+            144
           ]
         },
         {
@@ -257,7 +292,29 @@
           "module": null,
           "lines": [
             43,
-            43
+            49
+          ]
+        },
+        {
+          "id": "validate_all",
+          "role": "测试",
+          "file": "tools/dev/verify.py",
+          "label": "共用扫描结果核对架构和生成物",
+          "module": null,
+          "lines": [
+            210,
+            221
+          ]
+        },
+        {
+          "id": "verify_scan",
+          "role": "程序",
+          "file": "tools/architecture/generate.py",
+          "label": "复用已扫描的依赖",
+          "module": null,
+          "lines": [
+            14,
+            14
           ]
         }
       ]
@@ -273,6 +330,7 @@
           "role": "流程",
           "file": ".agent/prompts/00-orchestrate.md",
           "label": "串联开发步骤",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
@@ -289,6 +347,7 @@
           "role": "AI",
           "file": "tools/dev/new_plan.py",
           "label": "创建计划草稿",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
@@ -310,8 +369,8 @@
           "label": "本地 JSON · 无数据库服务",
           "module": null,
           "lines": [
-            15,
-            25
+            17,
+            27
           ]
         },
         {
@@ -321,8 +380,8 @@
           "label": "计划文件 active.json",
           "module": null,
           "lines": [
-            11,
-            11
+            13,
+            13
           ]
         },
         {
@@ -332,8 +391,8 @@
           "label": "审阅并决定是否批准",
           "module": null,
           "lines": [
-            15,
-            37
+            19,
+            42
           ]
         },
         {
@@ -343,8 +402,8 @@
           "label": "保存本次批准的凭据",
           "module": null,
           "lines": [
-            41,
-            49
+            49,
+            58
           ]
         },
         {
@@ -354,8 +413,8 @@
           "label": "审批凭据 approval.json",
           "module": null,
           "lines": [
-            12,
-            12
+            14,
+            14
           ]
         },
         {
@@ -366,8 +425,8 @@
           "symbol": "check_approval",
           "module": null,
           "lines": [
-            42,
-            60
+            44,
+            68
           ]
         },
         {
@@ -375,6 +434,37 @@
           "role": "工具",
           "file": "tools/dev/approval_gate.py",
           "label": "编辑前检查范围",
+          "module": null,
+          "lines": null
+        },
+        {
+          "id": "window",
+          "role": "命令行",
+          "file": "tools/dev/terminal.py",
+          "label": "打开当前项目的用户终端",
+          "module": null,
+          "lines": [
+            16,
+            58
+          ]
+        },
+        {
+          "id": "identity",
+          "role": "程序",
+          "file": "tools/dev/worktree.py",
+          "label": "确认项目、工作树和分支",
+          "module": null,
+          "lines": [
+            16,
+            25
+          ]
+        },
+        {
+          "id": "protocol",
+          "role": "流程",
+          "file": ".agent/PROTOCOL.md",
+          "label": "跨 Agent 的统一协议",
+          "whole_file": true,
           "module": null,
           "lines": null
         }
@@ -391,6 +481,7 @@
           "role": "AI",
           "file": ".agent/prompts/02-implement-approved-plan.md",
           "label": "按批准范围修改",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
@@ -410,8 +501,8 @@
           "symbol": "check_scope",
           "module": null,
           "lines": [
-            63,
-            91
+            89,
+            119
           ]
         },
         {
@@ -422,8 +513,8 @@
           "symbol": "analyze",
           "module": null,
           "lines": [
-            31,
-            80
+            39,
+            95
           ]
         },
         {
@@ -434,8 +525,8 @@
           "symbol": "summarize",
           "module": null,
           "lines": [
-            83,
-            148
+            98,
+            247
           ]
         },
         {
@@ -446,7 +537,82 @@
           "module": null,
           "lines": [
             191,
-            191
+            208
+          ]
+        },
+        {
+          "id": "evidence_range",
+          "role": "程序",
+          "file": "tools/governance/features.py",
+          "label": "识别常见函数范围",
+          "module": null,
+          "lines": [
+            46,
+            65
+          ]
+        },
+        {
+          "id": "folder",
+          "role": "存储",
+          "file": "tools/dev/reports.py",
+          "label": "隔离任务报告",
+          "module": null,
+          "lines": [
+            11,
+            18
+          ]
+        },
+        {
+          "id": "task_map",
+          "role": "命令行",
+          "file": "tools/dev/change_report.py",
+          "label": "写出任务影响图与差异",
+          "module": null,
+          "lines": [
+            250,
+            279
+          ]
+        },
+        {
+          "id": "tiers",
+          "role": "测试",
+          "file": "tools/dev/verify.py",
+          "label": "按风险、文件和功能选测试",
+          "module": null,
+          "lines": [
+            54,
+            87
+          ]
+        },
+        {
+          "id": "tests_config",
+          "role": "配置",
+          "file": "architecture/verification.yml",
+          "label": "项目命令和高风险路径",
+          "whole_file": true,
+          "module": null,
+          "lines": null
+        },
+        {
+          "id": "execute_tests",
+          "role": "测试",
+          "file": "tools/dev/verify.py",
+          "label": "计时并区分失败、修复与复用",
+          "module": null,
+          "lines": [
+            131,
+            179
+          ]
+        },
+        {
+          "id": "fingerprint",
+          "role": "程序",
+          "file": "tools/dev/verify.py",
+          "label": "比对环境和输入",
+          "module": null,
+          "lines": [
+            94,
+            128
           ]
         }
       ]
@@ -455,7 +621,7 @@
       "id": "delivery",
       "group": "每次开发",
       "name": "验收与提交检查",
-      "purpose": "你试用后决定能否提交。推送与上线另需授权。",
+      "purpose": "试用后可仅提交，也可指定推送分支。上线另审。",
       "parts": [
         {
           "id": "trial",
@@ -475,8 +641,8 @@
           "label": "记录用户验收",
           "module": null,
           "lines": [
-            48,
-            70
+            51,
+            85
           ]
         },
         {
@@ -486,8 +652,8 @@
           "label": "比对验收时的版本",
           "module": null,
           "lines": [
-            39,
-            45
+            42,
+            48
           ]
         },
         {
@@ -495,18 +661,19 @@
           "role": "程序",
           "file": "tools/dev/pre_commit.py",
           "label": "提交前复查",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
         {
           "id": "suite",
           "role": "测试",
-          "file": "tools/dev/pre_commit.py",
+          "file": "tools/dev/verify.py",
           "label": "Python unittest",
           "module": null,
           "lines": [
-            31,
-            31
+            235,
+            235
           ]
         },
         {
@@ -517,7 +684,7 @@
           "module": null,
           "lines": [
             210,
-            210
+            230
           ]
         },
         {
@@ -538,8 +705,8 @@
           "label": "任务归档与记录保留",
           "module": null,
           "lines": [
-            36,
-            36
+            45,
+            45
           ]
         },
         {
@@ -549,8 +716,8 @@
           "label": "历史计划 JSON",
           "module": null,
           "lines": [
-            41,
-            41
+            50,
+            50
           ]
         },
         {
@@ -558,8 +725,64 @@
           "role": "命令行",
           "file": "tools/dev/archive_plan.py",
           "label": "归档已结束的任务",
+          "whole_file": true,
           "module": null,
           "lines": null
+        },
+        {
+          "id": "push_permission",
+          "role": "用户",
+          "file": "tools/dev/authorize_push.py",
+          "label": "单独授权远端和目标",
+          "module": null,
+          "lines": [
+            39,
+            60
+          ]
+        },
+        {
+          "id": "push_check",
+          "role": "程序",
+          "file": "tools/dev/pre_push.py",
+          "label": "核对提交与全部推送目标",
+          "module": null,
+          "lines": [
+            18,
+            52
+          ]
+        },
+        {
+          "id": "finish",
+          "role": "维护",
+          "file": "tools/dev/finish.py",
+          "label": "核实交付并按选择归档",
+          "module": null,
+          "lines": [
+            12,
+            35
+          ]
+        },
+        {
+          "id": "workflow_test",
+          "role": "测试",
+          "file": "tests/test_workflow.py",
+          "label": "隔离仓库验证交付和拒绝",
+          "module": null,
+          "lines": [
+            95,
+            120
+          ]
+        },
+        {
+          "id": "local_only",
+          "role": "配置",
+          "file": ".gitignore",
+          "label": "排除本机报告与凭据",
+          "module": null,
+          "lines": [
+            14,
+            14
+          ]
         }
       ]
     },
@@ -606,8 +829,8 @@
           "label": "Git Hooks 提交检查",
           "module": null,
           "lines": [
-            25,
-            25
+            27,
+            27
           ]
         },
         {
@@ -617,8 +840,8 @@
           "label": "doctor 安装体检",
           "module": null,
           "lines": [
-            72,
-            72
+            117,
+            139
           ]
         },
         {
@@ -642,6 +865,7 @@
           "role": "部署",
           "file": "scripts/enable-git-hooks.ps1",
           "label": "在 Windows 启用提交检查",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
@@ -650,6 +874,7 @@
           "role": "部署",
           "file": "scripts/enable-git-hooks.sh",
           "label": "在 Unix 启用提交检查",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
@@ -658,6 +883,7 @@
           "role": "部署",
           "file": "scripts/adopt.sh",
           "label": "经确认后安装模板",
+          "whole_file": true,
           "module": null,
           "lines": null
         },
@@ -677,6 +903,43 @@
           "role": "命令行",
           "file": "tools/dev/doctor.py",
           "label": "检查安装状态",
+          "whole_file": true,
+          "module": null,
+          "lines": null
+        },
+        {
+          "id": "push_hook",
+          "role": "部署",
+          "file": ".githooks/pre-push",
+          "label": "Git Hooks 推送检查",
+          "whole_file": true,
+          "module": null,
+          "lines": null
+        },
+        {
+          "id": "version",
+          "role": "维护",
+          "file": "tools/dev/__init__.py",
+          "label": "已接入的工具版本",
+          "whole_file": true,
+          "module": null,
+          "lines": null
+        },
+        {
+          "id": "release_notes",
+          "role": "维护",
+          "file": "CHANGELOG.md",
+          "label": "版本变更说明",
+          "whole_file": true,
+          "module": null,
+          "lines": null
+        },
+        {
+          "id": "version_file",
+          "role": "配置",
+          "file": "VERSION",
+          "label": "模板版本号",
+          "whole_file": true,
           "module": null,
           "lines": null
         }
@@ -698,6 +961,12 @@
     },
     {
       "from": "refine",
+      "to": "window",
+      "kind": "下一步",
+      "evidence": "输出计划图后请求打开项目终端，无桌面时提供手动入口。"
+    },
+    {
+      "from": "window",
       "to": "approve",
       "kind": "下一步",
       "evidence": "你审阅后决定是否批准。未批准时 AI 必须等待。"
@@ -806,9 +1075,39 @@
     },
     {
       "from": "submit",
+      "to": "push_permission",
+      "kind": "可选",
+      "evidence": "未预先指定推送目标时，可在提交后单独授权。"
+    },
+    {
+      "from": "submit",
+      "to": "push_check",
+      "kind": "分支",
+      "evidence": "已同时授权推送时核对目标。"
+    },
+    {
+      "from": "push_permission",
+      "to": "push_check",
+      "kind": "通过",
+      "evidence": "单独授权成功。"
+    },
+    {
+      "from": "submit",
+      "to": "finish",
+      "kind": "分支",
+      "evidence": "仅提交且已成功。"
+    },
+    {
+      "from": "push_check",
+      "to": "finish",
+      "kind": "通过",
+      "evidence": "所有检查和实际推送均成功后核实远端。"
+    },
+    {
+      "from": "finish",
       "to": "archive",
-      "kind": "下一步",
-      "evidence": "确认任务已提交后由你归档。推送需要明确指定目标。"
+      "kind": "可选",
+      "evidence": "已选自动归档且交付核实成功，或本人另行手动归档。"
     },
     {
       "from": "onboard",
@@ -857,6 +1156,72 @@
       "to": "result",
       "kind": "下一步",
       "evidence": "报告结果，不会自动放宽规则。"
+    },
+    {
+      "from": "window",
+      "to": "identity",
+      "kind": "调用",
+      "evidence": "打开终端前核实工作树目录与分支。"
+    },
+    {
+      "from": "lookup",
+      "to": "catalog",
+      "kind": "读取",
+      "evidence": "只打印相关功能和代码位置。"
+    },
+    {
+      "from": "impact_ui",
+      "to": "page",
+      "kind": "使用",
+      "evidence": "同一画布以不同颜色标出任务影响。"
+    },
+    {
+      "from": "task_map",
+      "to": "folder",
+      "kind": "写入",
+      "evidence": "按任务编号存放本机报告。"
+    },
+    {
+      "from": "task_map",
+      "to": "report",
+      "kind": "调用",
+      "evidence": "计划阶段只看预计范围，交付阶段额外比对 Git。"
+    },
+    {
+      "from": "tiers",
+      "to": "tests_config",
+      "kind": "读取",
+      "evidence": "命中风险路径时自动提高验证等级。"
+    },
+    {
+      "from": "execute_tests",
+      "to": "fingerprint",
+      "kind": "调用",
+      "evidence": "只有显式启用复用的成功检查才核对环境与输入。"
+    },
+    {
+      "from": "validate_all",
+      "to": "verify_scan",
+      "kind": "使用",
+      "evidence": "同一份静态扫描可用于架构和生成一致性。"
+    },
+    {
+      "from": "push_hook",
+      "to": "push_check",
+      "kind": "触发检查",
+      "evidence": "启用钩子后核对每个目标引用和对象。"
+    },
+    {
+      "from": "workflow_test",
+      "to": "push_check",
+      "kind": "验证",
+      "evidence": "使用临时裸仓库验证授权与拒绝路径。"
+    },
+    {
+      "from": "upkeep",
+      "to": "push_hook",
+      "kind": "检查",
+      "evidence": "逐工作树检查推送钩子文件。"
     },
     {
       "from": "renderer",
@@ -1041,7 +1406,6 @@
     "src/feature_demo/__init__.py",
     "tools/__init__.py",
     "tools/architecture/__init__.py",
-    "tools/dev/__init__.py",
     "tools/governance/__init__.py"
   ]
 }

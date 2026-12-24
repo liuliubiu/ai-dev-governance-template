@@ -1,6 +1,7 @@
 """Language-neutral, evidence-linked feature catalog and offline views."""
 from __future__ import annotations
 
+import ast
 import json
 import re
 from pathlib import Path, PureWindowsPath
@@ -42,6 +43,28 @@ def sensitive(path: Path) -> bool:
     } or path.suffix.lower() in {".key", ".pem", ".p12", ".pfx"}
 
 
+def function_end(name, lines, start):
+    """Only extend declaration anchors. For unsupported syntax prefer an explicit through."""
+    ext = Path(name).suffix
+    if ext == ".py":
+        try:
+            for node in ast.walk(ast.parse("\n".join(lines))):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.lineno == start:
+                    return node.end_lineno
+        except (SyntaxError, ValueError):
+            pass
+    if ext in {".go", ".js", ".ts", ".mjs"}:
+        first = lines[start - 1]
+        decl = r"^(\s*)(?:func\s+|(?:export\s+)?(?:async\s+)?function\s+|(?:export\s+)?(?:const|let)\s+\w+\s*=.*=>)"
+        match = re.match(decl, first)
+        if match and first.rstrip().endswith("{"):
+            indent = match[1]
+            for index, line in enumerate(lines[start:], start + 1):
+                if line.strip() and not line.startswith((indent + " ", indent + "\t")):
+                    return index if line.rstrip() in (indent + "}", indent + "};") else start
+    return start
+
+
 def location(part, lines):
     def locate(key):
         fields(part, key)
@@ -49,7 +72,7 @@ def location(part, lines):
         require(len(hits) == 1, f"{part['id']}: {key} must match exactly one line ({len(hits)} found)")
         return hits[0]
     start = locate("anchor")
-    end = locate("through") if "through" in part else start
+    end = locate("through") if "through" in part else function_end(part["file"], lines, start)
     require(start <= end, f"{part['id']}: reversed range")
     return [start, end]
 
@@ -91,8 +114,10 @@ def catalog(config: dict) -> dict[str, Any] | None:
                 part["lines"] = location(part, cache[name])
             else:
                 part["lines"] = None
+            if "whole_file" in part:
+                require(type(part["whole_file"]) is bool and not part["lines"], "whole_file requires an unanchored file")
             for key in list(part):
-                if key not in {"id", "role", "file", "label", "module", "lines", "symbol"}:
+                if key not in {"id", "role", "file", "label", "module", "lines", "symbol", "whole_file"}:
                     del part[key]
             if "symbol" in part:
                 fields(part, "symbol")

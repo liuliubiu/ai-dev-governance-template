@@ -4,15 +4,11 @@
 
 本仓库采用"先计划、后实施"、以架构为先的开发流程。
 
-## 必读材料
+## 只读勘察与上下文
 
-在制定计划或编写代码之前，先阅读：
+确认项目根目录、工作树、分支、Git 状态、当前任务和钩子。首次接入、切换工作树或配置变化时先运行 `python -m tools.dev.doctor`。缺少钩子须告知用户，不得声称已拦截。共享配置不能证明所有工作树都已安装。
 
-1. `README.md`
-2. `architecture/project.yml`
-3. `architecture/modules.yml`
-4. `architecture/constraints.yml`
-5. 已有的 `architecture/features.yml`、相关模块文档、源代码与测试
+制定计划或改代码前读 README、architecture 下的 project、modules、constraints、已有 features 和 verification 配置中相关段落，查阅对应决策、源码与测试。用 `python -m tools.dev.context 关键词` 定位功能、路径、相邻关系和检查。相同会话中复用未变化的上下文，换树或文件变更后重查。默认只取摘要，不反复加载整图、生成 JSON 或成功日志。保留必要的权限、风险和失败证据。
 
 ## 任务分级
 
@@ -34,7 +30,13 @@
 6. 创建或更新 `.agent/plans/active.json`，把 `status` 置为 `pending_approval`。
 7. 把计划呈现给用户，然后停下。在用户通过本项目的审批流程批准之前，不得修改业务代码。
 
-用户的审批方式是：审阅计划后，由用户本人运行 `python -m tools.dev.approve_plan`。绝不可代替用户创建、修改或删除 `.agent/plans/approval.json`。
+展示 `python -m tools.dev.change_report --planned --html --brief` 产出的计划图链接。Agent 从项目根目录调用 `python -m tools.dev.terminal plan` 打开独立窗口，由本人输入确认。无桌面时提供项目绝对路径及 `python -m tools.dev.approve_plan`。禁止代填、注入输入、伪造或改写任何人工凭据。窗口打开、口头同意和命令启动均不代表审批完成。必须重新运行 `python -m tools.dev.plan_check`。
+
+## 分级验证
+
+计划独立填写 test_tier。T1 用于低风险样式与文案，T2 用于局部行为与关联测试，T3 用于权限、资金、迁移、关键流程和完整回归。不确定时加严。在 architecture/verification.yml 登记项目命令、风险路径和所需环境。先审阅命令，禁止将凭据写入参数或报告。缺少业务命令时另行验证并明确缺口。
+
+生成后运行 `python -m tools.dev.verify`，统一执行架构校验、生成一致性与相关测试。只缓存输入与环境明确的短期成功项。环境、依赖不确定时用 `--fresh`。每次重新核实审批、范围、验收和推送目标，禁止缓存授权判断。已知失败、环境缺失和超时仍阻断提交。
 
 ## 范围控制
 
@@ -51,7 +53,7 @@
 - 代码中的静态依赖由扫描器独立得出。不得为了让检查通过就直接改架构台账而不解释设计决策。
 - 代码或架构变化后，重新生成图表：
   - `python -m tools.architecture.generate`
-- 校验架构：
+- 独立排查时可分别校验架构，已运行 verify 则无需重复。
   - `python -m tools.architecture.validate`
   - `python -m tools.architecture.generate --check`
 - 层级图与依赖图必须保持分开。
@@ -78,7 +80,8 @@
 
 ## 验收、提交与发布
 
-- 开发审批只授权计划内的实现。按 03 出具 `python -m tools.dev.change_report --html` 对照结果，核实计划内、未修改、意外和间接影响。列出实际运行的测试与用户可复现的体验步骤。只暂存已核对的本任务内容，保留用户已有改动。停止等待用户验收。
-- 用户本人在审阅、试用后运行 `python -m tools.dev.accept_changes`。Agent 不得代跑、代填或改写验收记录。验收只允许提交对应版本。计划、基线或待提交内容变化后重新核对并验收。提交前执行 `python -m tools.dev.pre_commit`，不能绕过失败的钩子。
-- 推送须明确授权具体远端和分支，可与提交一次说明。不得擅自推送。任务提交后由用户本人运行 `python -m tools.dev.archive_plan`。仅归档计划和重置空计划时无需另开任务。审批凭据只保存在本机。
+- 开发批准仅许可计划内实施。按 03 给出任务地图链接、实际影响、测试用时、偏差和可复现体验步骤。先核对再暂存，禁止混入无关内容、凭据或本地报告。用户试用前不得提交。
+- 由 Agent 调用 `python -m tools.dev.terminal accept`，本人决定取消、仅提交或同时指定远端与分支。无窗口时本人运行 `python -m tools.dev.accept_changes`。依据验收记录核验工作树、分支、计划、基线与暂存树。发生变化需重验。Agent 提交前执行 `python -m tools.dev.pre_commit`，任何失败停止。L1 提交豁免也需要用户明确许可。
+- 仅提交绝不附带推送。后续推送时 Agent 打开 `python -m tools.dev.terminal push origin refs/heads/main`（替换为真实目标），无窗口时本人运行 `python -m tools.dev.authorize_push` 加相同参数。推送标签须单独明确列出。核对待推送历史和目标，确认 pre-push 在当前工作树生效，禁止绕过钩子、强推、删除引用或擅自增加目标。
+- 仅在选定交付成功后运行 `python -m tools.dev.finish`。只有本人已选自动归档且版本和目标确认无误时才归档。其余情况保留计划，手动归档由本人运行 `python -m tools.dev.archive_plan`。归档和重置空计划不另开任务。旧任务保留原审批，旧验收不可充当新推送许可。
 - 部署必须另外批准环境和版本。由受保护的发布流水线签发短期、最小权限的部署身份，同一构建产物先验证测试环境，再按审批投产。记录版本、操作者、健康检查和回滚点。失败时停止推广，按预案恢复上一版本，数据迁移需事先验证备份与回退兼容性。禁止把生产凭据交给模型或将直接 SSH 登录用作默认发布步骤。

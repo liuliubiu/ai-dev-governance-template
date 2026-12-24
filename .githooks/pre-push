@@ -1,0 +1,19 @@
+#!/bin/sh
+# ai-dev-governance-hook v2.1
+set -eu
+if [ -x .venv/bin/python ]; then py=.venv/bin/python
+elif [ -x .venv/Scripts/python.exe ]; then py=.venv/Scripts/python.exe
+elif command -v python >/dev/null 2>&1; then py=python
+else py=python3
+fi
+# Both hooks need the original update stream. Never log the URL or refs.
+old="$(dirname "$0")/pre-push.repo"
+if [ -f "$old" ]; then
+  updates=$(mktemp)
+  trap 'rm -f "$updates"' EXIT
+  cat > "$updates"
+  "$py" -m tools.dev.pre_push "$@" < "$updates"
+  if [ -x "$old" ]; then "$old" "$@" < "$updates"; else sh "$old" "$@" < "$updates"; fi
+else
+  exec "$py" -m tools.dev.pre_push "$@"
+fi

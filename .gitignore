@@ -11,3 +11,4 @@ Thumbs.db
 .agent/plans/**/approval.json
 .agent/plans/approval.json
 /architecture/diagrams/changes.html
+/.agent/reports/

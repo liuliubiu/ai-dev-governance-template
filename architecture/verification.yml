@@ -1,0 +1,22 @@
+# 可选项目配置。另加项目命令时请先审核 argv，禁止在命令中写凭据。
+full_on: ["scripts/**", "architecture/constraints.yml", "pyproject.toml", "requirements.txt"]
+# 模板自测使用临时仓库，本机短时复用。其他项目自测依赖不明确时设为 0。
+governance_cache_seconds: 600
+checks:
+  - name: 功能图专项
+    files: ["architecture/views/**", "architecture/features.yml"]
+    features: [explore, review]
+    argv: [python, -m, unittest, discover, -s, tests, -p, test_features.py]
+    timeout: 120
+    cache_seconds: 600
+    inputs: ["tests/test_features.py"]
+    env: []
+# - name: 订单单元测试
+#   min_tier: T2
+#   files: ["orders/**"]
+#   features: [order]
+#   argv: [python, -m, unittest, discover, -s, tests, -p, test_orders.py]
+#   timeout: 120
+#   cache_seconds: 0
+#   inputs: ["orders/**/*.py"]
+#   env: [APP_MODE]

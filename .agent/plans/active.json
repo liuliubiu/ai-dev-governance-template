@@ -1,83 +1,136 @@
 {
-  "task_id": "GOV-001",
-  "title": "按功能读图、核对修改影响与人工验收",
+  "task_id": "GOV-002",
+  "title": "v2.1.0 人工授权、任务影响图与分级验证",
   "status": "pending_approval",
-  "summary": "让项目负责人从功能总图进入具体操作、实现和测试，改前看预计影响，改后对照实际差异并亲自验收，明确授权后才提交或推送。",
-  "approved_modules": [
-    "*"
+  "summary": "改造模板全部 P0、P1、P2。计划和交付时打开本项目的人工确认窗口，按任务显示预计、实际及差异，提交和推送分别核验权限。按风险选测试、复用有效结果、减少上下文和重复检查，改进工作树、归档与版本管理。仅限模板，不升级 ATbdx，不发布。",
+  "approved_modules": [],
+  "no_source": true,
+  "expected_features": [
+    "plan",
+    "review",
+    "delivery",
+    "explore",
+    "inspect",
+    "install"
   ],
-  "allowed_paths": [
-    ".agent/plans/**",
+  "expected_files": [
+    ".agent/plans/active.json",
     ".agent/PROTOCOL.md",
-    ".agent/prompts/**",
-    "AGENTS.md",
+    ".agent/prompts/*.md",
     "README.md",
-    "architecture/**",
-    "tools/governance/config.py",
-    "tools/governance/graph.py",
-    "tools/governance/features.py",
-    "tools/architecture/generate.py",
-    "tools/architecture/validate.py",
-    "tools/dev/new_plan.py",
-    "tools/dev/plan_utils.py",
-    "tools/dev/approve_plan.py",
-    "tools/dev/plan_check.py",
-    "tools/dev/approval_gate.py",
-    "tools/dev/change_report.py",
-    "tools/dev/pre_commit.py",
-    "tools/dev/accept_changes.py",
-    "tools/dev/archive_plan.py",
-    "tools/dev/doctor.py",
-    "scripts/adopt.sh",
-    ".githooks/pre-commit",
     ".gitignore",
-    "tests/**"
-  ],
-  "risks": [
-    "共享文件及动态调用可能误判，标明证据和不确定性。图中不复制密钥或配置值。",
-    "本地钩子不能保证审批人身份或阻止主动绕过。防止验收凭据入库、旧计划及归档流程被误拦。"
-  ],
-  "acceptance_criteria": [
-    "离线总图能展开到具体文件和代码位置，跨目录、共享文件、无界面及旧配置均有测试。",
-    "临时 Git 仓库验证新文件、中文路径、删除、重命名、共享文件和配置越界，报告区分实际改动和推测影响。",
-    "未验收或内容变化时拒绝受管提交，验收匹配时通过，覆盖归档和旧项目升级。",
-    "运行架构校验、生成一致性、范围检查、unittest 和离线页面操作检查，复核 git diff，列出偏差和未验证项。"
-  ],
-  "non_goals": [
-    "不修改 ATbdx、src 示例源码或用户审批凭据。仅在隔离测试中模拟凭据。",
-    "不承诺自动理解所有语言，不接真实服务器，不执行提交、推送、部署或变更远端权限。"
-  ],
-  "expected_dependency_changes": [
-    "不新增第三方库或在线服务，复用 Python、PyYAML、Git。"
-  ],
-  "expected_interface_changes": [
-    "新增可选功能清单、生成视图、计划与报告字段、验收命令及本地提交检查。保留既有 CLI 与旧模块配置，说明旧计划和钩子升级步骤。"
-  ],
-  "created_at": "2026-12-21T06:03:12.514169+00:00",
-  "level": "L3",
-  "module_scope": "当前只有 core 和 feature_demo 两个示例 ID，治理工具未登记。旧审批器使用 * 占位，仅限下列治理路径，禁止改 src 和外部项目。给新版本增加无业务源码改动的明确表示。",
-  "direct_impact": [
-    "功能登记与生成校验",
-    "计划、范围核对、报告",
-    "人工验收和提交检查",
-    "接入脚本、协议、提示词与测试"
+    "pyproject.toml",
+    ".githooks/pre-commit",
+    ".githooks/pre-push",
+    "scripts/adopt.sh",
+    "scripts/enable-git-hooks.*",
+    "tools/dev/*.py",
+    "tools/governance/*.py",
+    "tools/architecture/generate.py",
+    "tests/*.py",
+    "architecture/features.yml",
+    "architecture/views/*",
+    "architecture/diagrams/features.*",
+    "architecture/generated/features.json",
+    "architecture/decisions/ADR-002*.md"
   ],
   "downstream_impact": [
-    "已有项目升级、不同 Agent 的入口和本地 Git 钩子、CI 校验者。无业务接口、数据库迁移或外部服务变更。"
+    "旧项目、其他工作树和已有钩子需兼容升级，不能引入跨工作树授权。",
+    "Agent、终端和 CI 使用同一套协议和入口。未安装钩子的环境明确报告，避免误以为有保护。",
+    "归档、缓存、任务报告与基线须隔离，避免提交本机状态或泄露数据。"
+  ],
+  "manual_checks": [
+    "检查审批窗口显示正确项目和任务，试用取消流程。",
+    "打开计划和交付影响图，核对实际差异并点击一条关系追踪到代码。",
+    "审查验证用时、复用和失败说明，核对仅提交和指定目标推送的区别。使用隔离环境演示，不实际发布。"
+  ],
+  "allowed_paths": [
+    ".agent/plans/active.json",
+    ".agent/PROTOCOL.md",
+    ".agent/prompts/*.md",
+    "README.md",
+    ".gitignore",
+    "pyproject.toml",
+    ".githooks/pre-commit",
+    ".githooks/pre-push",
+    "scripts/adopt.sh",
+    "scripts/enable-git-hooks.*",
+    "tools/dev/*.py",
+    "tools/governance/*.py",
+    "tools/architecture/generate.py",
+    "tests/*.py",
+    "architecture/features.yml",
+    "architecture/views/*",
+    "architecture/diagrams/features.*",
+    "architecture/generated/features.json",
+    "architecture/decisions/ADR-002*.md",
+    ".agent/plans/archive/GOV-001-20261224T033024Z/active.json",
+    ".agent/reports/**",
+    ".agent/*.yml",
+    ".agent/*.yaml",
+    "architecture/verification.yml",
+    "architecture/diagrams/changes.html",
+    "tools/architecture/validate.py",
+    "scripts/*.ps1",
+    "scripts/*.sh",
+    "scripts/*.cmd",
+    ".githooks/post-commit",
+    ".githooks/post-rewrite",
+    "AGENTS.md",
+    ".claude/settings.json",
+    ".cursor/rules/00-project-governance.mdc",
+    "docs/**",
+    "tests/**",
+    "VERSION",
+    "CHANGELOG.md"
+  ],
+  "risks": [
+    "本机同权限进程仍可绕过本地规则，钩子无法替代服务端保护。新旧授权格式不匹配时不得静默放行。",
+    "动态调用、共享文件和缺失锚点可能误判。保留待核实并展示证据。",
+    "环境变化可能导致缓存失效，未知情况重跑。终端能力因平台而异，不可交互时绝不代填。"
+  ],
+  "acceptance_criteria": [
+    "隔离 Git 仓库和本地裸远端实测授权、拒绝、内容变化失效、多工作树隔离与旧钩子兼容。",
+    "计划、实际和对照图可离线打开，核实共享文件、间接影响、未动、未知和范围外修改的展示。",
+    "验证分级选择、跳过与失败分类、缓存命中与失效、计时及按需查询。归档仅在明确选择且满足条件时执行。",
+    "通过架构、生成一致性、范围和自动测试。列明未实测平台、遗留问题以及实际开销。"
+  ],
+  "non_goals": [
+    "不改 ATbdx、示例业务源码或远端权限，不执行真实提交、推送、打标签或部署。真实提交推送另需验收和明确授权。",
+    "不改写现有审批验收记录，不代替用户授权。不承诺本地门禁防御恶意同权限进程或精确测量未提供的模型用量。"
+  ],
+  "expected_dependency_changes": [
+    "复用 Python 3.10+、PyYAML、Git 和浏览器，不引入新的必需第三方依赖或云端服务。"
+  ],
+  "expected_interface_changes": [
+    "新增终端启动、推送授权与检查、任务地图、验证及上下文查询入口。扩展可选项目配置、计划、凭据、任务摘要与历史格式，提供旧项目升级说明。"
+  ],
+  "created_at": "2026-12-24T03:35:19.158541+00:00",
+  "level": "L3",
+  "baseline": "main @ 788e7e4。用户已归档 GOV-001，既有归档 active.json 仅登记用于范围检查，原样保留，单独列示。禁止改写历史和人工凭据。",
+  "direct_impact": [
+    "计划和验收命令、Git 钩子、工作树接入与体检",
+    "地图与影响报告、验证调度、按需查询、归档和版本说明。无受管 src 变更，core 和 feature_demo 的归属、父子关系和依赖许可不变。"
   ],
   "steps": [
-    "保留 modules.yml 的技术归属及依赖约束。新增可选 architecture/features.yml 与 ADR。接入时由 Agent 从用户操作、入口、接口、数据、配置、测试、部署脚本取证，列出待确认项。功能可跨目录，文件可共享，记录角色、文件、函数/路由/配置键、作用及关系证据。区分包含、调用、读写、验证、部署和静态导入。",
-    "生成可直接离线打开的中文 HTML 总览和可展开详情、Mermaid 功能图及机器可读索引。保留原有三图。用模板自身真实流程示范，支持无界面项目，显示未归类和证据不足处。校验引用、路径和生成物。",
-    "计划增加预期功能、文件、间接影响和手测步骤。统一 Git 差异读取，覆盖暂存、未暂存、未跟踪、删除和重命名，纳入配置、测试和部署。按变更位置与登记信息核对，分别列出如期、未动、意外、待确认和可能波及的功能，输出证据、测试结果与验收清单。越界停止。",
-    "统一协议与接入提示词。计划审批只授权开发。展示报告后等待用户试用，无界面则提供可复现样例。新增用户验收命令，绑定计划、基线和待提交内容，提交钩子复核，变更后重新验收。提交与推送授权分别说明，可一次明确两项及目标。部署独立审批，仅写受保护环境、最小权限、健康检查与回滚指南。"
+    "P0：计划审批与验收时在正确项目目录打开交互终端，显示工作树、分支、任务、范围和目标。由本人输入，支持取消、无桌面回退。允许只提交或明确指定目标后一并授权推送，也支持提交后单独授权。",
+    "P0：提交核验计划、仓库、工作树、分支、基线和暂存树。推送核验实际提交、远端和所有目标引用，拒绝过期或未授权目标。支持本地和共享接入、多工作树体检，保护用户原钩子和项目配置。",
+    "P0：复用离线双视图增加计划影响、实际影响和差异对照。计划期和验收期主动提供图和摘要。分开显示如期、意外、未动、间接和待核实，保留代码证据与无清单降级。",
+    "P1：对比修改前后位置，改进函数范围、共享文件、未覆盖行、删除和重命名的判定，区分允许范围与预计范围。提供按需检索入口，默认只返回相关摘要。",
+    "P1：独立于开发等级配置 T1/T2/T3 与项目测试命令，记录选择理由、耗时、环境、失败特征和跳过项。只复用环境与输入一致且有效的成功结果，旧失败不自动放行，权限和范围每次重验。限制重复读取和冗长日志。",
+    "P2：成功交付后按用户明确选择自动归档并保留可追溯记录，保留手动入口。失败或未完成时不自动归档。统一模板版本标识、安装和升级说明。更新功能清单、决策记录与 Agent 协议。",
+    "分批执行范围核对，完成后生成地图、测试、审核差异与验收报告，等用户本人试用和验收。"
   ],
-  "migration": "旧项目可先沿用原图，补登记后启用功能视图。按文档在独立分支升级，先跑自检与模拟验收，保留自定义钩子。",
-  "rollback": "回退本次模板变更并恢复原钩子和配置，从原台账重新生成产物，保留用户原有记录。",
+  "migration": "既有任务与历史保留。当前 GOV-002 由 v2.0.0 发起，保持本任务原有合法审批检查，新任务采用新版流程。升级先预演、保存配置与钩子，逐工作树验证。",
+  "rollback": "在未发布前按本任务差异恢复工具、文档和生成物，保留用户已有归档及人工凭据。接入失败恢复原钩子和配置。旧版重新生成全局地图，过期授权不得复用。",
   "checks": [
+    "python -m tools.dev.plan_check --check-scope",
     "python -m tools.architecture.generate",
     "python -m tools.architecture.validate",
     "python -m tools.architecture.generate --check",
-    "python -m tools.dev.plan_check --check-scope",
-    "python -m unittest discover -s tests -v"
+    "python -m unittest discover -s tests",
+    "git diff --check",
+    "python -m tools.dev.change_report --html",
+    "python -m tools.dev.plan_check --check-scope --staged"
   ]
 }

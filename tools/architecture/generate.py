@@ -9,9 +9,10 @@ from tools.governance.scanner import scan_project
 from tools.governance.graph import hierarchy_diagram, dependencies_diagram, allowed_dependencies_diagram
 
 
-def expected_outputs(config: dict) -> dict[str, str]:
+def expected_outputs(config: dict, report=None) -> dict[str, str]:
     modules = config["modules"]
-    report = scan_project(config)
+    if report is None:
+        report = scan_project(config)
     project_name = str(config["project"].get("name", "UnnamedProject"))
     return {
         **features.outputs(config),

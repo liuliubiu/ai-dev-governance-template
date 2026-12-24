@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from tools.governance.config import load_config
+from tools.dev.worktree import identity
+from tools.dev.reports import valid_key
 
 PLAN_PATH = Path(".agent/plans/active.json")
 APPROVAL_PATH = Path(".agent/plans/approval.json")
@@ -57,6 +59,12 @@ def check_approval(root: Path | None = None) -> tuple[bool, str, dict[str, Any] 
         return False, "Approval receipt is stale: the plan changed after approval. Re-review and approve again.", plan
     if approval.get("task_id") != plan.get("task_id"):
         return False, "Approval receipt task_id does not match the active plan.", plan
+    if "context" in approval or plan.get("workflow_version"):
+        try:
+            if approval.get("context") != identity(root):
+                return False, "Plan approval belongs to another repository, worktree or branch.", plan
+        except RuntimeError as exc:
+            return False, str(exc), plan
     return True, "Approval receipt is valid.", plan
 
 
@@ -65,6 +73,10 @@ def plan_issue(plan: dict, root: Path) -> str | None:
         return "No active development task is defined."
     if not re.fullmatch(r"[\w.-]+", str(plan["task_id"])):
         return "Use letters, numbers, dots, underscores or hyphens in task_id."
+    if not valid_key(plan["task_id"]):
+        return "Unsafe task id."
+    if plan.get("workflow_version") and (plan["workflow_version"] != "2.1" or plan.get("test_tier") not in ("T1", "T2", "T3")):
+        return "Invalid workflow version or verification tier."
     if plan.get("status") != "pending_approval":
         return "Plan status must be pending_approval before user approval."
     summary = str(plan.get("summary", "")).strip()

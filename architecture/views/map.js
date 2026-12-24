@@ -30,7 +30,47 @@ for(const f of features)for(const p of f.parts)owner.set(p.id,f);
 const isForward=l=>data.views.forward.includes(l.kind);
 const isFlow=l=>isForward(l)||l.kind==='退回';
 const isSupport=l=>data.views.support.includes(l.kind)||[l.from,l.to].some(id=>['部署','测试','维护'].includes(part.get(id).role));
-const changed=f=>Object.hasOwn(data.changes||{},f.id)?data.changes[f.id]:'';
+const impact=data.impact;
+const colors={预计修改:'#8cc5ff',如期修改:'#7cdfbf',实际修改:'#7cdfbf',计划外:'#ff949c',预计未动:'#b3bfcd',可能波及:'#ffc181',待核实:'#d4afff'};
+let phase=impact?.preview?'planned':['actual','planned'].includes(location.hash.slice(1))?location.hash.slice(1):'diff';
+function changed(f){
+  if(!impact)return '';
+  const id=f.id;
+  if(phase==='planned')return impact.planned.includes(id)?'预计修改':'';
+  if(impact.actual.includes(id)){
+    if(phase==='actual'||!impact.compared)return '实际修改';
+    return impact.matched.includes(id)?'如期修改':'计划外';
+  }
+  if(phase==='actual')return '';
+  if(impact.uncertain.includes(id))return '待核实';
+  if(impact.indirect.includes(id))return '可能波及';
+  if(impact.untouched.includes(id))return '预计未动';
+  return '';
+}
+function taskBar(){
+  const visible=impact&&!technical();
+  $('impact').hidden=!visible;
+  $('canvas').classList.toggle('task',!!visible);
+  if(!visible)return;
+  $('task').textContent=impact.task;
+  const tabs=[['planned','计划影响'],['actual','实际影响'],['diff','差异对照']];
+  $('phases').innerHTML=tabs.slice(0,impact.preview?1:3).map(([id,label])=>
+    '<button data-phase="'+id+'" aria-pressed="'+(phase===id)+'">'+label+'</button>').join('');
+  const counts=features.map(changed);
+  $('key').innerHTML=Object.entries(colors).filter(([k])=>counts.includes(k)).map(([k,c])=>
+    '<span style="color:'+c+'">● '+k+' '+counts.filter(v=>v===k).length+'</span>').join('');
+  if(phase==='diff'&&impact.issues.length)$('key').innerHTML+='<span style="color:#ff949c">范围或审批异常</span>';
+  $('changed').textContent=phase==='planned'?'仅预计':'仅实改';
+}
+function evidence(f){
+  if(!impact||phase==='planned')return '';
+  const items=Object.hasOwn(impact.evidence,f.id)?impact.evidence[f.id]:[];
+  const lines=items.map(v=>'<code>'+esc(v)+'</code>').join('');
+  const hints=[impact.uncertain.includes(f.id)?'只有文件关联，需核对具体改动。':'',
+    impact.indirect.includes(f.id)?'与直接改动的功能有技术关联，请复查。':'',
+    impact.untouched.includes(f.id)?'计划涉及，未发现直接修改。':''].join('');
+  return (phase==='diff'&&hints?'<p>'+hints+'</p>':'')+(lines?'<h3>本次命中位置</h3>'+lines:'');
+}
 const palette=['#8ad6f8','#a8bbfa','#bfa8fa','#85d8c5','#e9c58f','#a2c9dd'];
 const categories=['flow','retry','use','support'];
 const describe={flow:'执行顺序',retry:'退回重做',use:'调用或读写',support:'安装与验证'};
@@ -45,7 +85,7 @@ const canvas=$('canvas');
 const technical=()=>state.tab==='architecture';
 
 function matches(f){
-  return (!state.only||changed(f))&&(!state.role||f.parts.some(p=>p.role===state.role))&&
+  return (!state.only||(phase==='planned'?impact.planned:impact.actual).includes(f.id))&&(!state.role||f.parts.some(p=>p.role===state.role))&&
    [f.name,f.group,f.id,f.purpose,...f.parts.flatMap(p=>[p.label,p.symbol,p.file,p.module])].join(' ').toLowerCase().includes(state.query);
 }
 function groupEdges(raw){
@@ -161,7 +201,7 @@ function outline(){
   const list=$('outline');
   if(technical()){
     list.innerHTML='<details open><summary>技术组成</summary>'+graph.nodes.map((n,i)=>
-      '<button data-select="'+i+'" style="--accent:'+n.accent+'">'+icon(n.glyph)+esc(n.title)+'</button>').join('')+'</details>';
+      '<button data-select="'+i+'" style="--accent:'+(colors[n.status]||n.accent)+'">'+icon(n.glyph)+esc(n.title)+'</button>').join('')+'</details>';
     return;
   }
   const folded=new Set(Array.from(list.querySelectorAll('details:not([open])'),d=>d.dataset.group));
@@ -175,6 +215,7 @@ function outline(){
 }
 
 function toolbar(){
+  taskBar();
   for(const tab of ['features','architecture'])$(tab).setAttribute('aria-pressed',String(tab===state.tab));
   $('workspace').querySelector('.filters').hidden=technical();
   $('role').value=state.role;
@@ -199,10 +240,10 @@ function paint(){
   }).join('');
   $('nodes').innerHTML=graph.nodes.map((n,i)=>{
     const {x,y}=layout.positions.get(n.id);
-    return '<button class="node '+(n.kind==='part'?'sub ':'')+(n.status?'changed':'')+'" data-select="'+i+'" style="--accent:'+n.accent+
+    return '<button class="node '+(n.kind==='part'?'sub ':'')+(n.status?'changed':'')+'" data-select="'+i+'" style="--accent:'+(colors[n.status]||n.accent)+
       ';left:'+(x-W/2)+'px;top:'+(y-H/2)+'px;width:'+W+'px;height:'+H+'px" aria-label="'+esc(n.title)+'">'+
       '<span class="node-top">'+icon(n.glyph)+'<strong>'+esc(n.title)+'</strong><small>'+esc(n.number||'')+'</small></span>'+
-      '<span class="node-copy">'+esc(n.copy)+'</span><span class="node-bottom"><span>'+esc(n.tag)+'</span>'+
+      '<span class="node-copy">'+esc(n.copy)+'</span><span class="node-bottom"><span>'+esc(n.status||n.tag)+'</span>'+
       '<span class="go" '+(n.kind==='feature'?'data-feature="'+features.indexOf(n.f)+'"':'')+'>'+
       (n.kind==='feature'?'展开流程 ↗':n.kind==='tech'?'技术详情 ›':n.exit?esc(n.exit)+' ›':'查看依据 ›')+'</span></span></button>';
   }).join('');
@@ -265,7 +306,7 @@ function openNode(index){
   const ref=n.kind==='tech'?unique(n.items.map(p=>owner.get(p.id))).map(f=>'<button data-feature="'+features.indexOf(f)+'">'+esc(f.name)+' ↗</button>').join(''):'';
   const cross=n.kind==='part'&&n.f!==state.focus?'<button class="primary" data-feature="'+features.indexOf(n.f)+'">进入「'+esc(n.f.name)+'」 →</button>':'';
   panel(n.title,'<small>'+esc(n.tag)+'</small><p>'+esc(n.copy)+'</p>'+enter+cross+
-    (n.status?'<p class="hint">'+esc(n.status)+'</p>':'')+(n.note?'<p>'+esc(n.note)+'</p>':'')+
+    (n.status?'<p class="hint">'+esc(n.status)+'</p>':'')+(n.kind==='feature'?evidence(n.f):'')+(n.note?'<p>'+esc(n.note)+'</p>':'')+
     (n.transitions?.length?'<h3>与其他功能的交接</h3>'+n.transitions.map(l=>transitionButton(n,l)).join(''):'')+
     (related.length?'<h3>直接关联</h3>'+related.map(e=>'<button data-edge="'+layout.edges.indexOf(e)+'">'+esc(edgeText(e))+'</button>').join(''):'')+
     (ref?'<h3>对应功能</h3>'+ref:'')+
@@ -353,6 +394,7 @@ function back(){
 }
 function guide(){
   panel('读图说明',
+    (impact?'<h3>任务影响</h3><p>计划按预计功能标出。实际只标出直接命中的功能。对照时，计划外表示没有预期到的功能，是否越界另看报告。待核实和可能波及不能算作已改。点功能看修改位置，原表示修改前的行号。架构视图展示项目整体。</p>':'')+
     '<h3>功能地图</h3><p>每个框代表一个功能。综合图显示前进步骤和跨功能使用关系。选择“流程”可查看退回路径，选择“依赖”只看使用关系。点框看摘要，点“展开流程”看内部步骤。点步骤查看跨功能的交接、退回条件及具体代码。</p>'+
     '<h3>项目架构</h3><p>按实际职责汇总开发、界面、存储、测试、部署和维护。点节点查技术依据与对应功能。未登记代表证据不足，不能据此断言没有使用。</p>'+
     '<h3>怎样读线</h3><p>实线按箭头推进。通过表示有前提，可选表示允许跳过，并行允许同时做，汇合需等待各分支。橙色虚线表示退回。其他虚线指向使用或检查的对象。读和写都指向数据。</p>'+
@@ -470,8 +512,14 @@ document.title=data.project+(data.changes?' · 本次修改与验收':' · 项�
 $('missing').append('未归类文件 · '+(data.inventory.length?data.uncovered.length:'未盘点'));
 $('missing').onclick=()=>panel('未归类文件','<p>盘点范围　'+esc(data.inventory.join('、')||'未设置')+'</p>'+data.uncovered.map(p=>'<code>'+esc(p)+'</code>').join(''));
 if(data.changes){
-  $('report').hidden=$('changed').hidden=false;
-  $('report').onclick=()=>panel('本次修改与验收','<pre>'+esc(data.report)+'</pre>',true);
+  $('report').hidden=false;
+  $('changed').hidden=!impact;
+  $('phases').onclick=e=>{
+    const id=e.target.closest('[data-phase]')?.dataset.phase;
+    if(id){phase=id;home('features')}
+  };
+  if(impact?.preview)$('report').textContent='计划摘要';
+  $('report').onclick=()=>panel(impact?.preview?'计划摘要':'本次修改与验收','<pre>'+esc(data.report)+'</pre>',true);
 }
 window.addEventListener('resize',()=>{if(mobile.matches)$('side').hidden=true;draw()});
 draw();

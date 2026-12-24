@@ -5,7 +5,7 @@
 set -eu
 
 REPO="https://github.com/liuliubiu/ai-dev-governance-template.git"
-REF="v1.2.0"
+REF="v2.1.0"
 REMOTE=0
 TARGET="."
 MODE="shared"
@@ -31,7 +31,7 @@ usage() {
   --force             已存在且内容不同的文件也覆盖（先备份，失败时随事务还原）
   --dry-run           只做预检并打印将执行的动作，不写任何文件
   --no-merge-agents   已有 AGENTS.md 时不追加治理入口标记块（默认追加，仅 shared）
-  --no-hook-chain     已有自定义 .githooks/pre-commit 时不链式保留（默认链式，仅 shared）
+  --no-hook-chain     已有自定义提交或推送钩子时不链式保留（默认链式，仅 shared）
   --no-hooks          不自动设置 core.hooksPath=.githooks
   -h, --help          显示本帮助
 
@@ -69,8 +69,8 @@ TMP="$(mktemp -d 2>/dev/null || mktemp -d -t adopt)"
 
 NEW=0; OVERWRITE=0; UNCHANGED=0; CONFLICT=0
 APPEND_AGENTS=0
-CHAIN_HOOK=0
-CHAIN_HOOK_DONE=0
+CHAIN_HOOK=""
+CHAIN_HOOK_DONE=""
 HOOKS_TOUCHED=0
 EXCL_NEW=0
 PHASE="plan"
@@ -90,12 +90,11 @@ rollback() {
     [ -n "$rel" ] && rm -f "$TARGET/$rel"
   done < "$TMP/created"
   # 2) 链式钩子还原：把原钩子从 pre-commit.repo 改回来
-  if [ "$CHAIN_HOOK_DONE" = 1 ]; then
-    rm -f "$TARGET/.githooks/pre-commit"
-    if [ -f "$TARGET/.githooks/pre-commit.repo" ]; then
-      mv "$TARGET/.githooks/pre-commit.repo" "$TARGET/.githooks/pre-commit"
+  for hook in $CHAIN_HOOK_DONE; do
+    if [ -f "$TARGET/.githooks/$hook.repo" ]; then
+      mv "$TARGET/.githooks/$hook.repo" "$TARGET/.githooks/$hook"
     fi
-  fi
+  done
   # 3) 还原被覆盖 / 追加 / 修改过的文件（$TMP/backup/<rel>）
   if [ -d "$TMP/backup" ]; then
     ( cd "$TMP/backup" && find . -type f -print ) > "$TMP/restore_list" 2>/dev/null
@@ -107,7 +106,8 @@ rollback() {
     done < "$TMP/restore_list"
   fi
   # 4) 若 exclude 是本次新建的，删掉
-  if [ "$EXCL_NEW" = 1 ]; then rm -f "$TARGET/.git/info/exclude"; fi
+  if [ "$EXCL_NEW" = 1 ]; then rm -f "$EXCL_FILE"
+  elif [ -f "$TMP/exclude-prev" ]; then cp "$TMP/exclude-prev" "$EXCL_FILE"; fi
   # 5) 删除本次新建的空目录（逆序）
   sort -r "$TMP/dirs" > "$TMP/dirs_rev" 2>/dev/null || true
   while IFS= read -r d; do
@@ -151,7 +151,7 @@ check_ancestors() {
     i=$((i + 1))
     [ "$i" -lt "$total" ] || break
     if [ -z "$prefix" ]; then prefix="$seg"; else prefix="$prefix/$seg"; fi
-    if [ -e "$TARGET/$prefix" ] && [ ! -d "$TARGET/$prefix" ]; then
+    if [ -L "$TARGET/$prefix" ] || { [ -e "$TARGET/$prefix" ] && [ ! -d "$TARGET/$prefix" ]; }; then
       printf '%s：上级路径 %s 已被文件占用，无法创建目录\n' "$rel" "$prefix" >> "$TMP/blocked"
       return 1
     fi
@@ -161,6 +161,18 @@ check_ancestors() {
 
 plan_file() {
   rel="$1"
+  check_ancestors "$rel" || return 0
+  if [ -L "$TARGET/$rel" ]; then
+    printf '拒绝覆盖符号链接 %s\n' "$rel" >> "$TMP/blocked"
+    return 0
+  fi
+  if [ -e "$TARGET/$rel" ]; then
+    case "$rel" in
+      architecture/*.yml|pyproject.toml|requirements.txt|.gitignore|.claude/settings.json|.cursor/*)
+        printf '保留    %s（按项目配置手动合并）\n' "$rel"
+        return 0 ;;
+    esac
+  fi
   s="$SRC/$rel"
   [ -f "$s" ] || return 0
   d="$TARGET/$rel"
@@ -192,7 +204,7 @@ plan_agents() {
     plan_file "AGENTS.md"
     return 0
   fi
-  if [ ! -f "$TARGET/AGENTS.md" ]; then
+  if [ -L "$TARGET/AGENTS.md" ] || [ ! -f "$TARGET/AGENTS.md" ]; then
     CONFLICT=$((CONFLICT + 1))
     printf '冲突    AGENTS.md（存在但不是普通文件，跳过）\n'
     return 0
@@ -221,56 +233,55 @@ plan_agents() {
 }
 
 plan_hook() {
-  [ -f "$SRC/.githooks/pre-commit" ] || return 0
-  d="$TARGET/.githooks/pre-commit"
+  hook="$1"
+  if [ -L "$TARGET/.githooks/$hook" ] || [ -L "$TARGET/.githooks" ]; then
+    printf 'Refusing a symlinked hook %s\n' "$hook" >> "$TMP/blocked"
+    return
+  fi
+  [ -f "$SRC/.githooks/$hook" ] || return 0
+  d="$TARGET/.githooks/$hook"
   if [ ! -e "$d" ]; then
     NEW=$((NEW + 1))
-    printf '%s\n' ".githooks/pre-commit" >> "$TMP/plan_new"
-    check_ancestors ".githooks/pre-commit" || true
-    printf '新增    .githooks/pre-commit\n'
+    printf "%s\n" ".githooks/$hook" >> "$TMP/plan_new"
+    check_ancestors ".githooks/$hook" || true
+    printf "新增    .githooks/$hook\n"
     return 0
   fi
   if [ ! -f "$d" ]; then
     CONFLICT=$((CONFLICT + 1))
-    printf '冲突    .githooks/pre-commit（不是普通文件，跳过）\n'
+    printf "冲突    .githooks/$hook（不是普通文件，跳过）\n"
     return 0
   fi
-  if cmp -s "$SRC/.githooks/pre-commit" "$d"; then
+  if cmp -s "$SRC/.githooks/$hook" "$d"; then
     UNCHANGED=$((UNCHANGED + 1))
     return 0
   fi
   if grep -q "$HOOK_MARKER" "$d" 2>/dev/null; then
     if [ "$FORCE" = 1 ]; then
       OVERWRITE=$((OVERWRITE + 1))
-      printf '%s\n' ".githooks/pre-commit" >> "$TMP/plan_overwrite"
-      printf '覆盖    .githooks/pre-commit（旧版治理钩子，--force）\n'
+      printf "%s\n" ".githooks/$hook" >> "$TMP/plan_overwrite"
+      printf "覆盖    .githooks/$hook（旧版治理钩子，--force）\n"
     else
       CONFLICT=$((CONFLICT + 1))
-      printf '冲突    .githooks/pre-commit（治理钩子版本不同，跳过；--force 升级）\n'
+      printf "冲突    .githooks/$hook（治理钩子版本不同，跳过；--force 升级）\n"
     fi
     return 0
   fi
   # 仓库原有的自定义钩子
-  if [ "$FORCE" = 1 ]; then
-    OVERWRITE=$((OVERWRITE + 1))
-    printf '%s\n' ".githooks/pre-commit" >> "$TMP/plan_overwrite"
-    printf '覆盖    .githooks/pre-commit（--force，原钩子会备份并随事务还原）\n'
-    return 0
-  fi
   if [ "$MODE" = "shared" ] && [ "$HOOK_CHAIN" = 1 ]; then
-    if [ -e "$TARGET/.githooks/pre-commit.repo" ]; then
-      printf '预检失败：.githooks/pre-commit.repo 已存在，无法链式保留原钩子，请手动处理\n' >> "$TMP/blocked"
+    if [ -e "$TARGET/.githooks/$hook.repo" ] || [ -L "$TARGET/.githooks/$hook.repo" ]; then
+      printf "预检失败：.githooks/$hook.repo 已存在，无法链式保留原钩子，请手动处理\n" >> "$TMP/blocked"
       return 0
     fi
-    CHAIN_HOOK=1
-    printf '链式    .githooks/pre-commit（原钩子移存 pre-commit.repo，治理钩子会先执行它）\n'
+    CHAIN_HOOK="$CHAIN_HOOK $hook"
+    printf "链式    .githooks/$hook（原钩子移存 $hook.repo，原钩子仍须通过）\n"
     return 0
   fi
   if [ "$MODE" = "local" ]; then
-    printf '预检失败：仓库已有自定义 .githooks/pre-commit，local 模式不改动仓库文件；请改用 --mode shared（链式）或 --force\n' >> "$TMP/blocked"
+    printf "预检失败：仓库已有自定义 .githooks/$hook，local 模式不改动仓库文件；请改用 --mode shared（链式）\n" >> "$TMP/blocked"
   else
     CONFLICT=$((CONFLICT + 1))
-    printf '冲突    .githooks/pre-commit（--no-hook-chain；原钩子保留，治理检查不会接入）\n'
+    printf "冲突    .githooks/$hook（--no-hook-chain；原钩子保留，治理检查不会接入）\n"
   fi
 }
 
@@ -296,7 +307,7 @@ for dir in architecture .agent tools .githooks .cursor .claude; do
   ( cd "$SRC" && find "$dir" -type f ) > "$TMP/list"
   while IFS= read -r rel; do
     case "$rel" in
-      .githooks/pre-commit|.githooks/pre-commit.repo|*/__pycache__/*|*.pyc|.agent/plans/*|.agent/reports/*|architecture/features.yml|architecture/diagrams/*|architecture/generated/*|architecture/decisions/ADR-*) continue ;;
+      .githooks/pre-commit|.githooks/pre-push|.githooks/*.repo|*/__pycache__/*|*.pyc|.agent/plans/*|.agent/reports/*|architecture/features.yml|architecture/diagrams/*|architecture/generated/*|architecture/decisions/ADR-*) continue ;;
     esac
     plan_file "$rel"
   done < "$TMP/list"
@@ -308,12 +319,13 @@ if [ ! -e "$TARGET/.agent/plans/active.json" ] && [ ! -L "$TARGET/.agent/plans/a
   NEW=$((NEW + 1))
   printf '新增    .agent/plans/active.json（空计划）\n'
 fi
-plan_hook
+plan_hook pre-commit
+plan_hook pre-push
 
 # 2) 单文件
 for rel in scripts/install.sh scripts/install.ps1 \
            scripts/enable-git-hooks.sh scripts/enable-git-hooks.ps1 \
-           tests/test_governance.py tests/test_features.py \
+           tests/test_governance.py tests/test_features.py tests/test_workflow.py \
            pyproject.toml requirements.txt; do
   plan_file "$rel"
 done
@@ -351,6 +363,31 @@ if [ "$SET_HOOKS" = 1 ]; then
   fi
 fi
 
+if [ "$SET_HOOKS" = 1 ] && [ -e "$TARGET/.git" ]; then
+  current="$(git -C "$TARGET" config --get core.hooksPath || true)"
+  if [ -n "$current" ] && [ "$current" != ".githooks" ]; then
+    printf '已设置其他钩子路径，请先合并或使用 --no-hooks。\n' >> "$TMP/blocked"
+  fi
+  if [ -z "$current" ]; then
+    hooks_dir="$(git -C "$TARGET" rev-parse --path-format=absolute --git-path hooks)"
+    for old in "$hooks_dir"/*; do
+      case "$old" in *.sample) continue ;; esac
+      if [ -f "$old" ] && [ -x "$old" ]; then
+        printf '默认钩子目录已有自定义脚本，请先合并或使用 --no-hooks。\n' >> "$TMP/blocked"
+        break
+      fi
+    done
+  fi
+fi
+if [ "$MODE" = "local" ] && [ ! -e "$TARGET/.git" ]; then
+  printf 'local 模式需要已初始化的 Git 仓库。\n' >> "$TMP/blocked"
+fi
+if [ "$MODE" = "local" ] && [ -e "$TARGET/.git" ]; then
+  git -C "$TARGET" -c core.quotePath=false ls-files > "$TMP/tracked"
+  if grep -Fxf "$TMP/tracked" "$TMP/plan_overwrite" "$TMP/plan_new" >/dev/null; then
+    printf 'local 模式禁止写入已跟踪的文件。请手动合并。\n' >> "$TMP/blocked"
+  fi
+fi
 # ---------- 预检结论 ----------
 if [ -s "$TMP/blocked" ]; then
   printf '\n>>> 预检未通过，未写入任何文件：\n' >&2
@@ -419,12 +456,12 @@ while IFS= read -r rel; do
 done < "$TMP/plan_overwrite"
 
 # 3) 链式钩子：原钩子改名，换入治理钩子
-if [ "$CHAIN_HOOK" = 1 ]; then
-  mv "$TARGET/.githooks/pre-commit" "$TARGET/.githooks/pre-commit.repo"
-  CHAIN_HOOK_DONE=1
-  cp "$SRC/.githooks/pre-commit" "$TARGET/.githooks/pre-commit"
-  printf '%s\n' ".githooks/pre-commit" >> "$TMP/created"
-fi
+for hook in $CHAIN_HOOK; do
+  mv "$TARGET/.githooks/$hook" "$TARGET/.githooks/$hook.repo"
+  CHAIN_HOOK_DONE="$CHAIN_HOOK_DONE $hook"
+  cp "$SRC/.githooks/$hook" "$TARGET/.githooks/$hook"
+  printf "%s\n" ".githooks/$hook" >> "$TMP/created"
+done
 
 # 4) 给已有 AGENTS.md 追加治理入口标记块
 if [ "$APPEND_AGENTS" = 1 ]; then
@@ -441,18 +478,16 @@ fi
 # 5) local 模式：把本次实际新增的路径写进 .git/info/exclude
 if [ "$MODE" = "local" ]; then
   if [ -e "$TARGET/.git" ]; then
-    EXCL_FILE="$TARGET/.git/info/exclude"
+    EXCL_FILE="$(git -C "$TARGET" rev-parse --path-format=absolute --git-path info/exclude)"
     if [ ! -s "$TMP/created" ]; then
       printf '>>> 本次没有新增文件，未写忽略规则\n'
-    elif grep -q "AI 治理模板（adopt.sh local 模式）" "$EXCL_FILE" 2>/dev/null; then
-      printf '>>> .git/info/exclude 已含治理模板规则，未重复写入\n'
     else
       if [ ! -f "$EXCL_FILE" ]; then
         mkdir -p "$(dirname "$EXCL_FILE")"
         : > "$EXCL_FILE"
         EXCL_NEW=1
       else
-        backup_file ".git/info/exclude"
+        cp "$EXCL_FILE" "$TMP/exclude-prev"
       fi
       {
         printf '\n# --- AI 治理模板（adopt.sh local 模式）---\n'
@@ -467,7 +502,10 @@ if [ "$MODE" = "local" ]; then
               printf '/%s\n' "$rel" ;;
           esac
         done < "$TMP/created" | sort -u
-      } >> "$EXCL_FILE"
+      } > "$TMP/exclusions"
+      while IFS= read -r rule; do
+        grep -Fqx -- "$rule" "$EXCL_FILE" || printf '%s\n' "$rule" >> "$EXCL_FILE"
+      done < "$TMP/exclusions"
       printf '>>> 已写入忽略规则: %s\n' "$EXCL_FILE"
     fi
   else
@@ -475,10 +513,19 @@ if [ "$MODE" = "local" ]; then
   fi
 fi
 
+# 已有项目可能有自己的 .gitignore，凭据和报告始终留在本地。
+if [ "$MODE" = "shared" ] && [ -e "$TARGET/.git" ]; then
+  EXCL_FILE="$(git -C "$TARGET" rev-parse --path-format=absolute --git-path info/exclude)"
+  if [ -f "$EXCL_FILE" ]; then cp "$EXCL_FILE" "$TMP/exclude-prev"
+  else mkdir -p "$(dirname "$EXCL_FILE")"; EXCL_NEW=1; fi
+  for rule in '/.agent/plans/**/approval.json' '/.agent/reports/' '/architecture/diagrams/changes.html'; do
+    grep -Fqx -- "$rule" "$EXCL_FILE" 2>/dev/null || printf '\n%s\n' "$rule" >> "$EXCL_FILE"
+  done
+fi
 # 6) 自动设置 core.hooksPath 并回读验证
 if [ "$SET_HOOKS" = 1 ]; then
   if [ -e "$TARGET/.git" ]; then
-    prev="$(git -C "$TARGET" config --get core.hooksPath 2>/dev/null || true)"
+    prev="$(git -C "$TARGET" config --local --get core.hooksPath 2>/dev/null || true)"
     printf '%s' "$prev" > "$TMP/hookspath_prev"
     git -C "$TARGET" config core.hooksPath .githooks
     HOOKS_TOUCHED=1
@@ -496,9 +543,12 @@ if [ "${ADOPT_DEBUG_FAIL_POINT:-}" = "final" ]; then
   exit 1
 fi
 
-if [ -f "$TARGET/.githooks/pre-commit" ]; then
-  chmod +x "$TARGET/.githooks/pre-commit" 2>/dev/null || true
-fi
+for hook in pre-commit pre-push; do
+  if [ "$MODE" = "local" ] && grep -Fxq ".githooks/$hook" "$TMP/tracked" 2>/dev/null; then continue; fi
+  if [ -f "$TARGET/.githooks/$hook" ] && grep -q "$HOOK_MARKER" "$TARGET/.githooks/$hook"; then
+    chmod +x "$TARGET/.githooks/$hook"
+  fi
+done
 
 COMMITTED=1
 printf '\n>>> 完成：新增 %s，覆盖 %s，未变化 %s，冲突跳过 %s\n' "$NEW" "$OVERWRITE" "$UNCHANGED" "$CONFLICT"

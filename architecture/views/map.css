@@ -54,7 +54,14 @@ footer{height:29px;border-top:1px solid var(--border);border-bottom:0;position:a
 .node-bottom{padding:6px 13px 10px;color:#a6b6c9;font-size:12px;justify-content:space-between}
 .node-bottom span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node-bottom .go{color:var(--accent);max-width:78%}
-.node.changed .node-top:after{content:"";width:7px;height:7px;border-radius:50%;background:var(--retry)}
+.node.changed{border-color:var(--accent)}
+.node.changed .node-bottom span:first-child{font-weight:600;color:var(--accent)}
+#impact,#phases,#key{display:flex;align-items:center;gap:10px;white-space:nowrap}
+#impact{height:48px;overflow:auto;background:#121922;padding:0 16px;border-bottom:1px solid var(--border);font-size:12px}
+#phases{gap:2px}#phases button{font-size:13px;padding:5px 10px}
+#task{font:600 12px Consolas,monospace;color:#adbed1}
+#key{margin-left:auto;gap:14px}
+#canvas.task{top:97px}
 .node.sub .node-top strong{font-size:15px}
 .node.dim,.wire.dim{opacity:.58}
 .wire path{fill:none;stroke:var(--ink);stroke-width:1.8}

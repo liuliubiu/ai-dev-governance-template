@@ -1,10 +1,10 @@
 # 从需求到验收
 
-读取 `.agent/PROTOCOL.md`。每次只推进到下一个需要用户决定的节点。任何工具和模型均使用相同的文件与命令，切换会话时先核实 Git 状态、审批与当前任务。
+遵循 [.agent/PROTOCOL.md](../PROTOCOL.md)。一次只推进到下一个人工决策点。
 
-1. 只读勘察。L1 按正文处理。L2/L3 按 01 从具体操作出发，调查功能、文件、下游与风险。
-2. 用 `python -m tools.dev.new_plan` 建计划，补齐字段，向用户展示简短的影响表与验收步骤。停下，等用户本人运行 `python -m tools.dev.approve_plan`。
-3. `python -m tools.dev.plan_check` 成功后按 02 实施。每批立即检查范围，越界停下修订计划并重新审批。
-4. 按 03 核对结果，展示地图、偏差、测试结果及用户如何体验。只暂存已审阅且属于本任务的文件，保留用户原有工作。确认暂存内容和报告一致。停下等待用户试用和验收。
-5. 用户本人运行 `python -m tools.dev.accept_changes` 后，复核验收是否仍有效，提交前执行 `python -m tools.dev.pre_commit`。失败时报告原因，不绕过。按用户授权提交，只有明确指定远端和分支并同意推送时才推送。汇报提交号与推送结果。提醒用户本人执行 `python -m tools.dev.archive_plan`。
-6. 部署另行审批，遵循受保护环境的发布流程。
+1. 只读检查当前工作树、分支和已有改动，按 01 勘察。L1 见正文。
+2. 展示计划、预计影响图和验收步骤，调用 `python -m tools.dev.terminal plan` 打开用户终端，等待本人批准。
+3. `python -m tools.dev.plan_check` 通过才按 02 实施。每批立即检查范围，越界停下重审。
+4. 按 03 核验，暂存已审阅的任务文件，给出差异图、风险和体验入口。调用 `python -m tools.dev.terminal accept`，等本人试用和验收。
+5. 复核验收，执行 `python -m tools.dev.pre_commit`。成功后按用户授权提交。没有推送授权就保留本地提交。需要单独授权时按正文打开推送终端，实际推送必须经过 pre-push。
+6. 仅在所选交付全部成功后执行 `python -m tools.dev.finish`。报告提交号、实际远端结果和归档状态。部署另行审批。
